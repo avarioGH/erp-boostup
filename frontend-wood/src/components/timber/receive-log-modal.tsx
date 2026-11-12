@@ -934,11 +934,15 @@ export function ReceiveLogModal({
                 m3: r.volumeM3 || 0,
                 timberVariantId: r.timberVariantId,
                 id: r.id,
+                selected: r.selected !== undefined ? r.selected : true,
+                isAlreadyReceived: r.isAlreadyReceived || false,
+                orderedPcs: r.orderedPcs,
               }))}
               speciesList={speciesList}
               defaultSpecies="MERBAU"
               showSpecies={true}
               showGrade={true}
+              enableRowSelection={true}
               onChange={(updatedRows: SawnTallyRow[]) => {
                 const mapped = updatedRows.map((r: any) => {
                   const pcsNum = parseInt(String(r.pcs)) || 0;
@@ -959,8 +963,8 @@ export function ReceiveLogModal({
                     orderedVolM3: r.orderedVolM3 || 0,
                     receivedPcs: pcsNum,
                     volumeM3: m3Num,
-                    selected: pcsNum > 0 && (tNum > 0 || wNum > 0 || lNum > 0),
-                    isAlreadyReceived: false,
+                    selected: r.selected !== undefined ? r.selected : (pcsNum > 0 && (tNum > 0 || wNum > 0 || lNum > 0)),
+                    isAlreadyReceived: !!r.isAlreadyReceived,
                     isCustomRow: !r.id,
                   };
                 });

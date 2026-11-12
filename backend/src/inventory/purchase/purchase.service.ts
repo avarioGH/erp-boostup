@@ -665,7 +665,7 @@ export class PurchaseService {
 
           if (qty > 0 && vol > 0 && variantId) {
             // Update purchase line item if ID matches, or create if new
-            if (item.id && /^[0-9a-fA-F]{24}$/.test(item.id)) {
+            if (item.id && (/^[0-9a-fA-F]{24}$/.test(item.id) || /^[0-9a-fA-F-]{36}$/.test(item.id))) {
               await tx.timberPurchaseItem.updateMany({
                 where: { id: item.id, timberPurchaseId: purchase.id },
                 data: {
@@ -674,6 +674,7 @@ export class PurchaseService {
                   purchaseThickness: tCm || undefined,
                   purchaseWidth: wCm || undefined,
                   purchaseLength: pCm || undefined,
+                  notes: `Diterima ${new Date().toLocaleDateString('id-ID')}`,
                 },
               });
             } else {

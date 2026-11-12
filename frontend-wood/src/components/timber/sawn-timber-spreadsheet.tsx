@@ -23,6 +23,10 @@ export interface SawnTallyRow {
   pcs: number | string;       // PCS
   m3?: number | string;       // M3 (auto or manual)
   notes?: string;
+  selected?: boolean;
+  isAlreadyReceived?: boolean;
+  orderedPcs?: number;
+  receivedPcs?: number | string;
   [key: string]: any;
 }
 
@@ -45,6 +49,7 @@ interface SawnTimberSpreadsheetProps {
   showGrade?: boolean;
   showProductType?: boolean;
   readOnly?: boolean;
+  enableRowSelection?: boolean;
 }
 
 /**
@@ -78,6 +83,7 @@ export function SawnTimberSpreadsheet({
   showGrade = false,
   showProductType = false,
   readOnly = false,
+  enableRowSelection = false,
 }: SawnTimberSpreadsheetProps) {
   // Ensure we always have at least 10 rows for clean Excel-like experience
   const createEmptyRow = useCallback((): SawnTallyRow => ({
@@ -136,6 +142,8 @@ export function SawnTimberSpreadsheet({
             length: p > 0 ? p : "",
             pcs: pcs > 0 ? pcs : "",
             m3,
+            selected: r.selected !== undefined ? r.selected : true,
+            isAlreadyReceived: !!r.isAlreadyReceived,
           };
         });
         while (mapped.length < 8) {
@@ -973,6 +981,22 @@ export function SawnTimberSpreadsheet({
         <table className="w-full text-xs border-collapse select-none">
           <thead>
             <tr className="bg-muted/70 border-b border-border text-foreground font-bold">
+              {enableRowSelection && (
+                <th className="py-2 px-2 text-center w-10 border-r border-border/50 select-none">
+                  <input
+                    type="checkbox"
+                    className="rounded border-border accent-emerald-600 cursor-pointer w-3.5 h-3.5"
+                    checked={rows.length > 0 && rows.every(r => r.selected || r.isAlreadyReceived)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      const updated = rows.map(r => r.isAlreadyReceived ? r : { ...r, selected: checked });
+                      setRows(updated);
+                      onChange?.(updated);
+                    }}
+                    title="Pilih / Batalkan Semua Baris"
+                  />
+                </th>
+              )}
               <th className="py-2 px-2 text-center w-12 border-r border-border/50 text-muted-foreground select-none">
                 No
               </th>
@@ -1126,9 +1150,25 @@ export function SawnTimberSpreadsheet({
                 <tr
                   key={idx}
                   className={`transition-colors ${
-                    isFilled ? "bg-background" : "bg-muted/10"
+                    row.isAlreadyReceived ? "opacity-50 bg-muted/20" : isFilled ? "bg-background" : "bg-muted/10"
                   } hover:bg-muted/30`}
                 >
+                  {enableRowSelection && (
+                    <td className="py-1 px-2 text-center border-r border-border/40 select-none">
+                      <input
+                        type="checkbox"
+                        disabled={row.isAlreadyReceived}
+                        checked={!!row.selected && !row.isAlreadyReceived}
+                        onChange={(e) => {
+                          const updated = [...rows];
+                          updated[idx] = { ...updated[idx], selected: e.target.checked };
+                          setRows(updated);
+                          onChange?.(updated);
+                        }}
+                        className="rounded border-border accent-emerald-600 cursor-pointer w-3.5 h-3.5"
+                      />
+                    </td>
+                  )}
                   {/* Row index */}
                   <td className="py-1 px-2 text-center text-muted-foreground font-mono font-medium border-r border-border/40 text-[11px] select-none">
                     {idx + 1}
@@ -1400,6 +1440,7 @@ export function SawnTimberSpreadsheet({
             <tr>
               <td
                 colSpan={
+                  (enableRowSelection ? 1 : 0) +
                   1 + // No
                   (showSpecies ? 1 : 0) +
                   (showGrade ? 1 : 0) +

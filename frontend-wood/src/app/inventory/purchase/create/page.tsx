@@ -803,8 +803,8 @@ export default function CreatePurchasePage() {
         warehouseId: form.warehouseId,
         notes: form.notes,
         partaiId: form.partaiId,
-        status: form.status,
-        isReceived: form.status === "RECEIVED",
+        status: isSawn ? "DRAFT" : form.status,
+        isReceived: isSawn ? false : form.status === "RECEIVED",
         items: isSawn ? validSawnItems : [],
         logItems: !isSawn ? validLogItems.map((li, idx) => ({
           ...li,
@@ -964,45 +964,58 @@ export default function CreatePurchasePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label className="font-semibold text-foreground">Status Penerimaan Barang *</Label>
-                <Select value={form.status} onValueChange={val => setForm({...form, status: val || "DRAFT"})}>
-                  <SelectTrigger className="font-medium h-10 border-amber-300 dark:border-amber-800">
-                    <SelectValue placeholder="Pilih Status Penerimaan" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="RECEIVED">
-                      <span className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold">
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
-                        Sudah Diterima (Langsung Masuk Stok)
-                      </span>
-                    </SelectItem>
-                    <SelectItem value="DRAFT">
-                      <span className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-medium">
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
-                        Belum Diterima (Draft / Pending)
-                      </span>
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-[12px] text-muted-foreground">
-                  {form.purchaseType === 'raw-log' ? (
-                    form.status === 'RECEIVED' 
+            {form.purchaseType === 'raw-log' ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="font-semibold text-foreground">Status Penerimaan Log Bulat *</Label>
+                  <Select value={form.status} onValueChange={val => setForm({...form, status: val || "DRAFT"})}>
+                    <SelectTrigger className="font-medium h-10 border-amber-300 dark:border-amber-800">
+                      <SelectValue placeholder="Pilih Status Penerimaan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="RECEIVED">
+                        <span className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold">
+                          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+                          Sudah Diterima (Langsung Masuk DUKB)
+                        </span>
+                      </SelectItem>
+                      <SelectItem value="DRAFT">
+                        <span className="flex items-center gap-2 text-amber-600 dark:text-amber-400 font-medium">
+                          <span className="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></span>
+                          Belum Diterima (Draft / Pending)
+                        </span>
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[12px] text-muted-foreground">
+                    {form.status === 'RECEIVED' 
                       ? "✓ Data log bulat akan langsung tercatat dan masuk ke DUKB partai saat disimpan." 
-                      : "⏳ Log disimpan sebagai DRAFT (dapat diukur ulang / diverifikasi di tab DUKB)."
-                  ) : (
-                    form.status === 'RECEIVED' 
-                      ? "✓ Stok sawn timber akan langsung otomatis bertambah ke gudang saat disimpan." 
-                      : "⏳ Stok belum bertambah. Dapat diterima nanti via tombol 'Terima Barang'."
-                  )}
-                </p>
+                      : "⏳ Log disimpan sebagai DRAFT (dapat diukur ulang / diverifikasi di tab DUKB)."}
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label>Catatan (Notes)</Label>
+                  <Input value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} placeholder="Catatan pembelian..." className="h-10" />
+                </div>
               </div>
-              <div className="space-y-2">
-                <Label>Catatan (Notes)</Label>
-                <Input value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} placeholder="Catatan pembelian..." className="h-10" />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="font-semibold text-foreground">Alur Penerimaan Sawn Timber</Label>
+                  <div className="h-10 px-3 py-2 bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-500/30 rounded-md text-xs flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-medium">
+                    <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block shrink-0"></span>
+                    <span>Diukur ulang fisik saat tiba di gudang (Penerimaan Bertahap)</span>
+                  </div>
+                  <p className="text-[12px] text-muted-foreground">
+                    💡 Pembelian Sawn Timber tidak langsung masuk stok. Kayu yang tiba di gudang akan diukur fisik & dicek ulang secara bertahap via tombol <strong>Terima</strong> atau <strong>Penerimaan Mandiri</strong>.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label>Catatan (Notes)</Label>
+                  <Input value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} placeholder="Catatan pembelian sawn timber..." className="h-10" />
+                </div>
               </div>
-            </div>
+            )}
 
             <Tabs value={form.purchaseType} onValueChange={(v) => setForm({...form, purchaseType: v})} className="w-full">
               <TabsList className="grid w-full grid-cols-2 mb-6 h-12 p-1 bg-muted/70 border border-border">

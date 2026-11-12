@@ -408,6 +408,23 @@ export default function CreateGoodsReceiptPage() {
             receivingDate: targetIsoDate,
             items: sawnPayload,
           });
+        } else {
+          // Penerimaan Mandiri (Tanpa PO) -> Buat Purchase penerimaan mandiri langsung berstatus RECEIVED
+          const generatedDocNum = `PUR-MANDIRI-${Date.now().toString().slice(-6)}`;
+          await PurchaseAPI.createPurchase({
+            purchaseNumber: receiptNumber || generatedDocNum,
+            purchaseDate: targetIsoDate,
+            warehouseId: selectedWarehouseId,
+            partaiId: selectedPartaiId,
+            status: "RECEIVED",
+            notes: `Penerimaan Mandiri: SJ: ${deliveryNoteNo || '-'}, Truk: ${truckNumber || '-'}, Supir: ${driverName || '-'}`,
+            items: sawnPayload.map(sp => ({
+              ...sp,
+              purchaseThickness: sp.thickness,
+              purchaseWidth: sp.width,
+              purchaseLength: sp.length,
+            })),
+          });
         }
 
         toast({
@@ -841,11 +858,14 @@ export default function CreateGoodsReceiptPage() {
                   m3: r.volumeM3 || 0,
                   timberVariantId: r.timberVariantId,
                   id: r.id,
+                  selected: r.selected !== undefined ? r.selected : true,
+                  isAlreadyReceived: !!r.isAlreadyReceived,
                 }))}
                 speciesList={speciesList}
                 defaultSpecies="MERBAU"
                 showSpecies={true}
                 showGrade={true}
+                enableRowSelection={true}
                 onChange={(updatedRows: SawnTallyRow[]) => {
                   const mapped = updatedRows.map((r: any) => {
                     const pcsNum = parseInt(String(r.pcs)) || 0;
@@ -866,8 +886,8 @@ export default function CreateGoodsReceiptPage() {
                       orderedVolM3: r.orderedVolM3 || 0,
                       receivedPcs: pcsNum,
                       volumeM3: m3Num,
-                      selected: pcsNum > 0,
-                      isAlreadyReceived: false,
+                      selected: r.selected !== undefined ? r.selected : (pcsNum > 0 && (tNum > 0 || wNum > 0 || lNum > 0)),
+                      isAlreadyReceived: !!r.isAlreadyReceived,
                     };
                   });
                   setSawnRows(mapped);
