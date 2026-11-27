@@ -93,10 +93,8 @@ export default function CreateShipmentPage() {
     }).catch(console.error);
   }, []);
 
-  const calculateVolume = (t: number, l: number, p: number, qty: number) => {
-    if (!t || !l || !p || !qty) return 0;
-    // T (cm) * L (cm) * P (cm) * Qty / 1,000,000
-    return Number(((t * l * p * qty) / 1000000).toFixed(4));
+  const calculateVolume = (t: number, l: number, p: number, qty: number, unit: TimberUnit = 'cm') => {
+    return calculateSawnTimberVolume(t, l, p, qty, unit);
   };
 
   const handleItemChange = (index: number, field: keyof TallyItem, value: any) => {
