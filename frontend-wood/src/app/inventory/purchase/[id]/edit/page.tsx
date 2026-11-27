@@ -18,26 +18,9 @@ import { TimberUnit, calculateRawLogVolume, calculateSawnTimberVolume, convertDi
 import { TimberUnitSelector } from "@/components/timber/timber-unit-selector"
 
 
-const calculateLogVolume = (length: number, d1: number, d2: number, rtManual?: number) => {
-  if (!length) return 0;
-  const pkl = Number(d1) || 0;
-  const ujung = Number(d2) || 0;
-  let rt = typeof rtManual === "number" && rtManual > 0 ? rtManual : 0;
-  if (!rt) {
-    if (pkl > 0 && ujung > 0) {
-      rt = (pkl + ujung) / 2;
-    } else {
-      rt = pkl || ujung || 0;
-    }
-  }
-
-  const lengthCm = length <= 50 ? length * 100 : length;
-
-  if (rt > 0) {
-    return Number(((0.7854 * lengthCm * rt * rt) / 1000000).toFixed(4));
-  }
-  return 0;
-};
+const calculateLogVolume = (length: number, d1: number, d2: number, rtManual?: number, unit: TimberUnit = 'cm') => {
+    return calculateRawLogVolume(length, d1, d2, rtManual, unit);
+  };
 
 export default function EditPurchasePage() {
   const params = useParams();
