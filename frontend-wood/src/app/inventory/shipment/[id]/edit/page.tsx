@@ -14,6 +14,8 @@ import {
   Warehouse as WarehouseIcon 
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { TimberUnit, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit";
+import { TimberUnitSelector } from "@/components/timber/timber-unit-selector";
 
 interface TallyItem {
   species: string;
@@ -39,6 +41,7 @@ export default function EditShipmentPage({ params }: { params: any }) {
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [shipmentPartaiId, setShipmentPartaiId] = useState<string>("");
+  const [shipmentUnit, setShipmentUnit] = useState<TimberUnit>("cm");
 
   const [form, setForm] = useState({
     shipmentNumber: "",

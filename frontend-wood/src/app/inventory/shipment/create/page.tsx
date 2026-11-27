@@ -15,6 +15,8 @@ import {
   Layers, Warehouse as WarehouseIcon
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { TimberUnit, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit";
+import { TimberUnitSelector } from "@/components/timber/timber-unit-selector";
 
 interface TallyItem {
   species: string;
@@ -36,6 +38,7 @@ export default function CreateShipmentPage() {
   const [speciesList, setSpeciesList] = useState<any[]>([]);
   const [error, setError] = useState<string>("");
   const [loading, setLoading] = useState(false);
+  const [shipmentUnit, setShipmentUnit] = useState<TimberUnit>("cm");
 
   const [form, setForm] = useState({
     shipmentNumber: `FUSO-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${Date.now().toString().slice(-4)}`,

@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { TimberUnit, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit";
+import { TimberUnitSelector } from "@/components/timber/timber-unit-selector";
 import { 
   ArrowLeft, 
   Plus, 
@@ -145,6 +147,7 @@ export default function CreateProcessingProjectPage() {
   const [masterProcessingTypes, setMasterProcessingTypes] = useState<any[]>(DEFAULT_PROCESSING_TYPES);
   const [speciesList, setSpeciesList] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
+  const [processingUnit, setProcessingUnit] = useState<TimberUnit>("cm");
   const [pageError, setPageError] = useState<string | null>(null);
 
   // Selected Step to add

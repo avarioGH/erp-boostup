@@ -79,6 +79,8 @@ export default function EditPurchasePage() {
   const [speciesList, setSpeciesList] = useState<any[]>(DEFAULT_SPECIES);
   const [gradeList, setGradeList] = useState<any[]>([]);
   const [error, setError] = useState("");
+  const [sawnUnit, setSawnUnit] = useState<TimberUnit>("cm");
+  const [logUnit, setLogUnit] = useState<TimberUnit>("cm");
 
   const [isVariantModalOpen, setIsVariantModalOpen] = useState(false);
   const [activeVariantRowIndex, setActiveVariantRowIndex] = useState<number>(0);

@@ -118,6 +118,8 @@ export default function CreatePurchasePage() {
   const [speciesList, setSpeciesList] = useState<any[]>(DEFAULT_SPECIES)
   const [gradeList, setGradeList] = useState<any[]>([])
   const [error, setError] = useState("")
+  const [sawnUnit, setSawnUnit] = useState<TimberUnit>("cm");
+  const [logUnit, setLogUnit] = useState<TimberUnit>("cm");
 
   useEffect(() => {
     if (partaiIdFromUrl) {
