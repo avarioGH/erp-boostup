@@ -35,33 +35,31 @@ type MenuItem = {
 }
 
 const items: MenuItem[] = [
- { title: "Dashboard Utama", url: "/", icon: LayoutDashboard, id: "generic-dashboard" },
-   { title: "Dashboard Kayu", url: "/inventory/dashboard", icon: Factory, id: "dashboard" },
+  { title: "Dashboard Kayu", url: "/inventory/dashboard", icon: Factory, id: "dashboard" },
  
- { 
- title: "Pembelian & Inbound", 
- url: "/inventory/partai", 
- icon: ShoppingCart,
- id: "inbound",
- subItems: [
- { title: "Manajemen Partai", url: "/inventory/partai" },
-   ]
- },
+  { 
+    title: "Pembelian & Inbound", 
+    url: "/inventory/partai", 
+    icon: ShoppingCart,
+    id: "inbound",
+    subItems: [
+      { title: "Manajemen Partai", url: "/inventory/partai" },
+    ]
+  },
  
-
- 
- { 
- title: "Penjualan (Outbound)", 
- url: "/inventory/packing", 
- icon: ShoppingCart,
- id: "outbound",
- subItems: [
- { title: "Packing List (Produk Jadi)", url: "/inventory/packing" },
- { title: "Invoice Penjualan (Buyer)", url: "/sales/invoices/create" },
- { title: "Data Muat & Rekap Fuso", url: "/inventory/shipment" },
- { title: "Monitoring Realisasi PO", url: "/sales/timber/reports/order-realization" }
- ]
- },
+  { 
+    title: "Penjualan (Outbound)", 
+    url: "/inventory/packing", 
+    icon: ShoppingCart,
+    id: "outbound",
+    subItems: [
+      { title: "Packing List (Produk Jadi)", url: "/inventory/packing" },
+      { title: "Daftar Faktur (Invoices)", url: "/finance/invoices" },
+      { title: "Buat Invoice Buyer", url: "/sales/invoices/create" },
+      { title: "Data Muat & Rekap Fuso", url: "/inventory/shipment" },
+      { title: "Monitoring Realisasi PO", url: "/sales/timber/reports/order-realization" }
+    ]
+  },
  
  { 
  title: "Laporan & Analitik", 
