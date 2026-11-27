@@ -39,17 +39,17 @@ export class TimberCalculationService {
    * Authoritative calculation for Raw Log volume (m3) according to user business formula:
    * (0.7854 * lengthCm * pkl * ujung * RT) / 1,000,000
    * 
-   * If either pkl (D1) or ujung (D2) is not filled/zero, falls back to:
-   * (0.7854 * lengthCm * RT * RT) / 1,000,000
-   * 
-   * If length <= 50, it is treated as meters and converted to cm (* 100).
-   * Returns rounded to 4 decimals.
+   * Supports unit: 'cm' (default), 'mm', 'm'.
+   * - cm: 0.7854 * lengthCm * RT^2 / 1,000,000
+   * - mm: 0.7854 * lengthMm * RT^2 / 1,000,000,000
+   * - m:  0.7854 * lengthM * RT^2
    */
   calculateRevisedRawLogVolume(
     length: number,
     d1: number,
     d2: number,
     rtManual?: number,
+    unit: 'cm' | 'mm' | 'm' = 'cm',
   ): number {
     if (!length || length <= 0) return 0;
     const pkl = Number(d1) || 0;
@@ -64,16 +64,15 @@ export class TimberCalculationService {
     }
     if (rt <= 0) return 0;
 
-    const lengthCm = length <= 50 ? length * 100 : length;
-
-    if (pkl > 0 && ujung > 0 && !rtManual) {
-      // When both pkl and ujung are present, either compute via ellipse (pkl * ujung) or RT^2.
-      // Authoritative Excel formula in excel4.xlsx (INPUT LOG Col I) is 0.7854 * lengthCm * RT * RT / 1000000.
-      return Number(((0.7854 * lengthCm * rt * rt) / 1000000).toFixed(4));
-    } else if (rt > 0) {
-      return Number(((0.7854 * lengthCm * rt * rt) / 1000000).toFixed(4));
+    if (unit === 'mm') {
+      return Number(((0.7854 * length * rt * rt) / 1000000000).toFixed(4));
+    } else if (unit === 'm') {
+      return Number((0.7854 * length * rt * rt).toFixed(4));
     }
-    return 0;
+
+    // Default 'cm'
+    const lengthCm = length <= 50 ? length * 100 : length;
+    return Number(((0.7854 * lengthCm * rt * rt) / 1000000).toFixed(4));
   }
 
   /**
@@ -132,18 +131,57 @@ export class TimberCalculationService {
 
   /**
    * Calculates the volume for finished dimensional timber in m3.
-   * Volume = (Thickness * Width * Length * Quantity) / 1,000,000,000
-   * Thickness, Width, Length are in mm.
+   * If unit is not passed, autodetects or defaults to 'mm' for legacy compatibility (where dimensions in DB/specs are mm),
+   * but also supports explicit 'cm' and 'm'.
+   * - mm: (T * L * P * Qty) / 1,000,000,000
+   * - cm: (T * L * P * Qty) / 1,000,000
+   * - m:  (T * L * P * Qty)
    */
   calculateTimberStockVolume(
     thickness: number,
     width: number,
     length: number,
     quantity: number,
+    unit: 'mm' | 'cm' | 'm' = 'mm',
   ): number {
-    const volume = (thickness * width * length * quantity) / 1000000000;
-    // We typically want to preserve 4-6 decimals for timber stock as per prompt, but exact JS division is fine
-    return volume;
+    const t = Number(thickness) || 0;
+    const w = Number(width) || 0;
+    const l = Number(length) || 0;
+    const qty = Number(quantity) || 0;
+    if (t <= 0 || w <= 0 || l <= 0 || qty <= 0) return 0;
+
+    if (unit === 'cm') {
+      return (t * w * l * qty) / 1000000;
+    } else if (unit === 'm') {
+      return t * w * l * qty;
+    }
+    // Default 'mm' (preserves backward compatibility with existing tests and raw dimension schema)
+    return (t * w * l * qty) / 1000000000;
+  }
+
+  /**
+   * Calculates Sawn Timber volume in m3 specifically for party/purchasing/receipt flows:
+   * Defaults to 'cm' (user's primary unit where 15cm x 33cm x 400cm / 1,000,000 = 0.198 m3).
+   */
+  calculateSawnTimberVolumeByUnit(
+    thickness: number,
+    width: number,
+    length: number,
+    quantity: number,
+    unit: 'cm' | 'mm' | 'm' = 'cm',
+  ): number {
+    const t = Number(thickness) || 0;
+    const w = Number(width) || 0;
+    const l = Number(length) || 0;
+    const qty = Number(quantity) || 0;
+    if (t <= 0 || w <= 0 || l <= 0 || qty <= 0) return 0;
+
+    if (unit === 'mm') {
+      return Number(((t * w * l * qty) / 1000000000).toFixed(4));
+    } else if (unit === 'm') {
+      return Number((t * w * l * qty).toFixed(4));
+    }
+    return Number(((t * w * l * qty) / 1000000).toFixed(4));
   }
 
   /**

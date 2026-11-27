@@ -237,21 +237,14 @@ export default function CreateProcessingProjectPage() {
     }
   };
 
-  // Kalkulasi Volume Ukuran: (T cm * W cm * L cm * Pcs) / 1.000.000
-  const calcVolume = (t: string | number, w: string | number, l: string | number, pcs: string | number): number => {
-    const tStr = String(t ?? "").replace(",", ".");
-    const wStr = String(w ?? "").replace(",", ".");
-    const lStr = String(l ?? "").replace(",", ".");
-    const pcsStr = String(pcs ?? "").replace(",", ".");
+  // Kalkulasi Volume Ukuran sesuai satuan (cm, mm, m)
+  const calcVolume = (t: string | number, w: string | number, l: string | number, pcs: string | number, unit: TimberUnit = processingUnit): number => {
+    const tNum = parseFloat(String(t ?? "").replace(",", ".")) || 0;
+    const wNum = parseFloat(String(w ?? "").replace(",", ".")) || 0;
+    const lNum = parseFloat(String(l ?? "").replace(",", ".")) || 0;
+    const pcsNum = parseFloat(String(pcs ?? "").replace(",", ".")) || 0;
 
-    const tNum = parseFloat(tStr) || 0;
-    const wNum = parseFloat(wStr) || 0;
-    const lNum = parseFloat(lStr) || 0;
-    const pcsNum = parseFloat(pcsStr) || 0;
-
-    if (tNum <= 0 || wNum <= 0 || lNum <= 0 || pcsNum <= 0) return 0;
-    const vol = (tNum * wNum * lNum * pcsNum) / 1000000;
-    return isNaN(vol) ? 0 : Number(vol.toFixed(4));
+    return calculateSawnTimberVolume(tNum, wNum, lNum, pcsNum, unit);
   };
 
   // Input Rows Handlers

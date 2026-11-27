@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2, ArrowDown, Copy, ClipboardPaste, RotateCcw, Camera, Loader2, Sparkles, Columns, X } from "lucide-react";
 import { api } from "@/lib/api";
+import { TimberUnit, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit";
+import { TimberUnitSelector } from "@/components/timber/timber-unit-selector";
 
 export interface CustomColumn {
   id: string;
@@ -50,17 +52,16 @@ interface SawnTimberSpreadsheetProps {
   showProductType?: boolean;
   readOnly?: boolean;
   enableRowSelection?: boolean;
+  defaultUnit?: TimberUnit;
+  onUnitChange?: (unit: TimberUnit) => void;
 }
 
 /**
  * Standard wood volume calculation in m3:
  * (Tebal cm * Lebar cm * Panjang cm * PCS) / 1,000,000
  */
-export function calcRowM3(t: number, w: number, p: number, pcs: number): number {
-  if (t > 0 && w > 0 && p > 0 && pcs > 0) {
-    return Number(((t * w * p * pcs) / 1000000).toFixed(4));
-  }
-  return 0;
+export function calcRowM3(t: number, w: number, p: number, pcs: number, unit: TimberUnit = "cm"): number {
+  return calculateSawnTimberVolume(t, w, p, pcs, unit);
 }
 
 export function parseFlexibleNumber(val: any): number {
@@ -84,7 +85,42 @@ export function SawnTimberSpreadsheet({
   showProductType = false,
   readOnly = false,
   enableRowSelection = false,
+  defaultUnit = "cm",
+  onUnitChange,
 }: SawnTimberSpreadsheetProps) {
+  const [unit, setUnit] = useState<TimberUnit>(defaultUnit);
+  const handleUnitChange = (newUnit: TimberUnit) => {
+    if (newUnit === unit) return;
+    const oldUnit = unit;
+    setUnit(newUnit);
+    onUnitChange?.(newUnit);
+
+    // Convert existing rows dimensions seamlessly
+    setRows(prev => {
+      const updated = prev.map(r => {
+        const rawT = parseFlexibleNumber(r.thickness);
+        const rawW = parseFlexibleNumber(r.width);
+        const rawL = parseFlexibleNumber(r.length);
+        const pcs = parseFlexibleNumber(r.pcs);
+
+        const newT = rawT > 0 ? convertDimension(rawT, oldUnit, newUnit) : r.thickness;
+        const newW = rawW > 0 ? convertDimension(rawW, oldUnit, newUnit) : r.width;
+        const newL = rawL > 0 ? convertDimension(rawL, oldUnit, newUnit) : r.length;
+        const m3 = calcRowM3(parseFlexibleNumber(newT), parseFlexibleNumber(newW), parseFlexibleNumber(newL), pcs, newUnit);
+
+        return {
+          ...r,
+          thickness: newT,
+          width: newW,
+          length: newL,
+          m3,
+        };
+      });
+      notifyParent(updated);
+      return updated;
+    });
+  };
+
   // Ensure we always have at least 10 rows for clean Excel-like experience
   const createEmptyRow = useCallback((): SawnTallyRow => ({
     species: defaultSpecies,
@@ -106,7 +142,7 @@ export function SawnTimberSpreadsheet({
         const w = parseFlexibleNumber(r.width);
         const p = parseFlexibleNumber(r.length);
         const pcs = parseFlexibleNumber(r.pcs);
-        const m3 = r.m3 !== undefined && Number(r.m3) > 0 ? Number(r.m3) : calcRowM3(t, w, p, pcs);
+        const m3 = r.m3 !== undefined && Number(r.m3) > 0 ? Number(r.m3) : calcRowM3(t, w, p, pcs, unit);
         return {
           ...r,
           species: r.species || defaultSpecies,
@@ -131,7 +167,7 @@ export function SawnTimberSpreadsheet({
           const w = parseFlexibleNumber(r.width);
           const p = parseFlexibleNumber(r.length);
           const pcs = parseFlexibleNumber(r.pcs);
-          const m3 = r.m3 !== undefined && Number(r.m3) > 0 ? Number(r.m3) : calcRowM3(t, w, p, pcs);
+          const m3 = r.m3 !== undefined && Number(r.m3) > 0 ? Number(r.m3) : calcRowM3(t, w, p, pcs, unit);
           return {
             ...r,
             species: r.species || defaultSpecies,
@@ -192,7 +228,7 @@ export function SawnTimberSpreadsheet({
             width: w > 0 ? w : "",
             length: p > 0 ? p : "",
             pcs: pcs > 0 ? pcs : "",
-            m3: calcRowM3(t, w, p, pcs),
+            m3: calcRowM3(t, w, p, pcs, unit),
             notes: it.notes || "Hasil Scan AI",
           };
         });
@@ -303,7 +339,7 @@ export function SawnTimberSpreadsheet({
         const w = parseFlexibleNumber(colKey === "width" ? rawVal : target.width);
         const p = parseFlexibleNumber(colKey === "length" ? rawVal : target.length);
         const pcs = parseFlexibleNumber(colKey === "pcs" ? rawVal : target.pcs);
-        target.m3 = calcRowM3(t, w, p, pcs);
+        target.m3 = calcRowM3(t, w, p, pcs, unit);
       }
 
       next[rowIndex] = target;
@@ -541,7 +577,7 @@ export function SawnTimberSpreadsheet({
         const w = parseFlexibleNumber(targetRow.width);
         const p = parseFlexibleNumber(targetRow.length);
         const pcs = parseFlexibleNumber(targetRow.pcs);
-        targetRow.m3 = calcRowM3(t, w, p, pcs);
+        targetRow.m3 = calcRowM3(t, w, p, pcs, unit);
 
         next[r] = targetRow;
       }
@@ -702,7 +738,7 @@ export function SawnTimberSpreadsheet({
         const w = parseFlexibleNumber(target.width);
         const p = parseFlexibleNumber(target.length);
         const pcs = parseFlexibleNumber(target.pcs);
-        target.m3 = calcRowM3(t, w, p, pcs);
+        target.m3 = calcRowM3(t, w, p, pcs, unit);
         return target;
       });
       notifyParent(next);
@@ -846,7 +882,7 @@ export function SawnTimberSpreadsheet({
         const w = parseFlexibleNumber(targetRow.width);
         const p = parseFlexibleNumber(targetRow.length);
         const pcs = parseFlexibleNumber(targetRow.pcs);
-        targetRow.m3 = calcRowM3(t, w, p, pcs);
+        targetRow.m3 = calcRowM3(t, w, p, pcs, unit);
 
         next[targetRowIdx] = targetRow;
       });
@@ -873,7 +909,7 @@ export function SawnTimberSpreadsheet({
     const w = parseFlexibleNumber(r.width);
     const p = parseFlexibleNumber(r.length);
     const pcs = parseFlexibleNumber(r.pcs);
-    return sum + calcRowM3(t, w, p, pcs);
+    return sum + calcRowM3(t, w, p, pcs, unit);
   }, 0);
 
   return (
@@ -1025,7 +1061,7 @@ export function SawnTimberSpreadsheet({
               {/* T (Tebal cm) */}
               <th className="py-2 px-2 text-center w-28 border-r border-border/50 bg-amber-500/5 select-none">
                 <div className="flex items-center justify-between px-1">
-                  <span className="font-bold text-amber-700 dark:text-amber-400">T (cm)</span>
+                  <span className="font-bold text-amber-700 dark:text-amber-400">T ({unit})</span>
                   {!readOnly && (
                     <button
                       type="button"
@@ -1041,7 +1077,7 @@ export function SawnTimberSpreadsheet({
               {/* L (Lebar cm) */}
               <th className="py-2 px-2 text-center w-28 border-r border-border/50 bg-blue-500/5 select-none">
                 <div className="flex items-center justify-between px-1">
-                  <span className="font-bold text-blue-700 dark:text-blue-400">L (cm)</span>
+                  <span className="font-bold text-blue-700 dark:text-blue-400">L ({unit})</span>
                   {!readOnly && (
                     <button
                       type="button"
@@ -1057,7 +1093,7 @@ export function SawnTimberSpreadsheet({
               {/* P (Panjang cm) */}
               <th className="py-2 px-2 text-center w-28 border-r border-border/50 bg-purple-500/5 select-none">
                 <div className="flex items-center justify-between px-1">
-                  <span className="font-bold text-purple-700 dark:text-purple-400">P (cm)</span>
+                  <span className="font-bold text-purple-700 dark:text-purple-400">P ({unit})</span>
                   {!readOnly && (
                     <button
                       type="button"

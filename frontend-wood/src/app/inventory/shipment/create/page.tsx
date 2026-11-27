@@ -114,7 +114,7 @@ export default function CreateShipmentPage() {
       }
     }
 
-    updated[index].volumeM3 = calculateVolume(t, l, p, q);
+    updated[index].volumeM3 = calculateVolume(t, l, p, q, shipmentUnit);
     setItems(updated);
   };
 
@@ -322,7 +322,7 @@ export default function CreateShipmentPage() {
         {/* Warehouse Transfer Header Card */}
         <Card className="bg-card rounded-xl border border-border shadow-sm">
           <CardHeader className="p-4 md:p-5 border-b border-border/50 bg-muted/10">
-            <CardTitle className="text-base font-bold flex items-center justify-between">
+            <CardTitle className="text-base font-bold flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-2">
                 <Truck className="w-4 h-4 text-amber-600" /> Informasi Armada & Perpindahan Stok
               </span>
@@ -496,9 +496,9 @@ export default function CreateShipmentPage() {
                     <th className="p-2.5 text-center w-12 font-semibold">No</th>
                     <th className="p-2.5 text-left w-48 font-semibold">Jenis Kayu</th>
                     <th className="p-2.5 text-left w-36 font-semibold">Kategori</th>
-                    <th className="p-2.5 text-center w-24 font-semibold">Tebal (cm)</th>
-                    <th className="p-2.5 text-center w-24 font-semibold">Lebar (cm)</th>
-                    <th className="p-2.5 text-center w-28 font-semibold">Panjang (cm)</th>
+                    <th className="p-2.5 text-center w-24 font-semibold">Tebal ({shipmentUnit})</th>
+                    <th className="p-2.5 text-center w-24 font-semibold">Lebar ({shipmentUnit})</th>
+                    <th className="p-2.5 text-center w-28 font-semibold">Panjang ({shipmentUnit})</th>
                     <th className="p-2.5 text-center w-28 font-semibold">Pcs (Batang)</th>
                     <th className="p-2.5 text-right w-36 font-semibold">Volume (M³)</th>
                     <th className="p-2.5 text-center w-14 font-semibold">Aksi</th>

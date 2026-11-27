@@ -14,6 +14,8 @@ import { Loader2, Plus, X, ArrowLeft, Sparkles } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { SawnTimberSpreadsheet, SawnTallyRow } from "@/components/timber/sawn-timber-spreadsheet"
 import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal"
+import { TimberUnit, calculateRawLogVolume, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit"
+import { TimberUnitSelector } from "@/components/timber/timber-unit-selector"
 
 
 const calculateLogVolume = (length: number, d1: number, d2: number, rtManual?: number) => {
@@ -597,7 +599,7 @@ export default function EditPurchasePage() {
           const d1 = field === 'purchaseDiameter1' ? Number(sourceVal) : Number(updated.purchaseDiameter1 || 0);
           const d2 = field === 'purchaseDiameter2' ? Number(sourceVal) : Number(updated.purchaseDiameter2 || 0);
           const rt = updated.purchaseDiameterAvg || ((d1 > 0 && d2 > 0) ? (d1 + d2) / 2 : (d1 || d2 || 0));
-          updated.purchaseVolume = calculateLogVolume(len, d1, d2, rt);
+          updated.purchaseVolume = calculateLogVolume(len, d1, d2, rt, logUnit);
         }
         return updated;
       })
@@ -842,6 +844,8 @@ export default function EditPurchasePage() {
 
               <TabsContent value="sawn-timber" className="space-y-4">
                 <SawnTimberSpreadsheet
+                  defaultUnit={sawnUnit}
+                  onUnitChange={(u) => setSawnUnit(u)}
                   initialRows={form.items.map((it: any) => ({
                     species: it.species || "MERBAU",
                     grade: it.grade || "A",
@@ -995,7 +999,7 @@ export default function EditPurchasePage() {
                         </th>
                         <th className="py-2.5 px-2 text-center w-24">
                           <div className="flex items-center justify-between">
-                            <span>P (cm/m)</span>
+                            <span>P ({logUnit})</span>
                             <button
                               type="button"
                               onClick={() => handleFillDownLog("purchaseLength", 0)}
@@ -1008,7 +1012,7 @@ export default function EditPurchasePage() {
                         </th>
                         <th className="py-2.5 px-2 text-center w-24">&Oslash; Pkl D1 (cm)</th>
                         <th className="py-2.5 px-2 text-center w-24">&Oslash; Ujg D2 (cm)</th>
-                        <th className="py-2.5 px-2 text-center w-24 text-blue-700 dark:text-blue-300 font-bold">RT (cm)</th>
+                        <th className="py-2.5 px-2 text-center w-24 text-blue-700 dark:text-blue-300 font-bold">RT ({logUnit})</th>
                         <th className="py-2.5 px-2 text-right w-28 text-emerald-700 dark:text-emerald-400 font-bold">Vol (m³)</th>
                         <th className="py-2.5 px-2 text-center w-10"></th>
                       </tr>
@@ -1083,7 +1087,7 @@ export default function EditPurchasePage() {
                                   const d1 = newLogItems[index].purchaseDiameter1 || 0;
                                   const d2 = newLogItems[index].purchaseDiameter2 || 0;
                                   const rt = newLogItems[index].purchaseDiameterAvg || ((d1 > 0 && d2 > 0) ? (d1 + d2) / 2 : (d1 || d2 || 0));
-                                  newLogItems[index].purchaseVolume = calculateLogVolume(len, d1, d2, rt);
+                                  newLogItems[index].purchaseVolume = calculateLogVolume(len, d1, d2, rt, logUnit);
                                   setForm({ ...form, logItems: newLogItems });
                                 }}
                                 className="h-8 text-xs text-center font-mono"
@@ -1105,7 +1109,7 @@ export default function EditPurchasePage() {
                                   const d2 = newLogItems[index].purchaseDiameter2 || 0;
                                   const calcRt = (d1 > 0 && d2 > 0) ? Math.round(((d1 + d2) / 2) * 10) / 10 : (d1 || d2 || 0);
                                   newLogItems[index].purchaseDiameterAvg = calcRt;
-                                  newLogItems[index].purchaseVolume = calculateLogVolume(newLogItems[index].purchaseLength, d1, d2, calcRt);
+                                  newLogItems[index].purchaseVolume = calculateLogVolume(newLogItems[index].purchaseLength, d1, d2, calcRt, logUnit);
                                   setForm({ ...form, logItems: newLogItems });
                                 }}
                                 className="h-8 text-xs text-center font-mono"
@@ -1127,7 +1131,7 @@ export default function EditPurchasePage() {
                                   const d1 = newLogItems[index].purchaseDiameter1 || 0;
                                   const calcRt = (d1 > 0 && d2 > 0) ? Math.round(((d1 + d2) / 2) * 10) / 10 : (d1 || d2 || 0);
                                   newLogItems[index].purchaseDiameterAvg = calcRt;
-                                  newLogItems[index].purchaseVolume = calculateLogVolume(newLogItems[index].purchaseLength, d1, d2, calcRt);
+                                  newLogItems[index].purchaseVolume = calculateLogVolume(newLogItems[index].purchaseLength, d1, d2, calcRt, logUnit);
                                   setForm({ ...form, logItems: newLogItems });
                                 }}
                                 className="h-8 text-xs text-center font-mono"
@@ -1146,7 +1150,7 @@ export default function EditPurchasePage() {
                                   const newLogItems = [...form.logItems];
                                   const customRt = parseFloat(e.target.value) || 0;
                                   newLogItems[index].purchaseDiameterAvg = customRt;
-                                  newLogItems[index].purchaseVolume = calculateLogVolume(newLogItems[index].purchaseLength, newLogItems[index].purchaseDiameter1, newLogItems[index].purchaseDiameter2, customRt);
+                                  newLogItems[index].purchaseVolume = calculateLogVolume(newLogItems[index].purchaseLength, newLogItems[index].purchaseDiameter1, newLogItems[index].purchaseDiameter2, customRt, logUnit);
                                   setForm({ ...form, logItems: newLogItems });
                                 }}
                                 className="h-8 text-xs text-center font-mono font-bold text-blue-700 dark:text-blue-300 bg-blue-50/20"

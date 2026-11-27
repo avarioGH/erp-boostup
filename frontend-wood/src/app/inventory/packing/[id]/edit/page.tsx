@@ -13,6 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ArrowLeft, Save, Plus, Trash2, Package, Layers, FileSpreadsheet, Scale, Info, AlertCircle, Columns, X, CheckCircle2, Sparkles, Copy, ArrowDownToLine, CheckSquare } from "lucide-react";
 import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal";
+import { TimberUnit, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit";
+import { TimberUnitSelector } from "@/components/timber/timber-unit-selector";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 
@@ -305,7 +307,7 @@ export default function EditPackingPage({ params }: { params: any }) {
     const rL = parseFloat(updated[index].realL) || 0;
     const rP = parseFloat(updated[index].realP) || 0;
     const rPcs = parseFloat(updated[index].realPcs) || 0;
-    updated[index].realM3 = (rT * rL * rP * rPcs) / 1000000;
+    updated[index].realM3 = calculateSawnTimberVolume(rT, rL, rP, rPcs, packingUnit);
 
     // Auto-fill customer dimensions if empty or user enters real
     if (field === "realT" && !updated[index].custT) updated[index].custT = val;
@@ -318,7 +320,7 @@ export default function EditPackingPage({ params }: { params: any }) {
     const cL = parseFloat(updated[index].custL || updated[index].realL) || 0;
     const cP = parseFloat(updated[index].custP || updated[index].realP) || 0;
     const cPcs = parseFloat(updated[index].custPcs || updated[index].realPcs) || 0;
-    updated[index].custM3 = (cT * cL * cP * cPcs) / 1000000;
+    updated[index].custM3 = calculateSawnTimberVolume(cT, cL, cP, cPcs, packingUnit);
 
     setRows(updated);
   };
@@ -354,7 +356,7 @@ export default function EditPackingPage({ params }: { params: any }) {
       const rL = parseFloat(l) || 0;
       const rP = parseFloat(p) || 0;
       const rPcs = parseFloat(pcs) || 0;
-      const m3 = (rT * rL * rP * rPcs) / 1000000;
+      const m3 = calculateSawnTimberVolume(rT, rL, rP, rPcs, packingUnit);
       return {
         palletNo: item.palletNo || lastPallet,
         realT: t,
@@ -476,7 +478,7 @@ export default function EditPackingPage({ params }: { params: any }) {
   );
   const totalRealM3 = useMemo(
     () => rows.reduce((s, r) => {
-      const m3 = r.realM3 > 0 ? r.realM3 : ((parseFloat(r.realT) || 0) * (parseFloat(r.realL) || 0) * (parseFloat(r.realP) || 0) * (parseFloat(r.realPcs) || 0)) / 1000000;
+      const m3 = r.realM3 > 0 ? r.realM3 : calculateSawnTimberVolume(parseFloat(r.realT) || 0, parseFloat(r.realL) || 0, parseFloat(r.realP) || 0, parseFloat(r.realPcs) || 0, packingUnit);
       return s + m3;
     }, 0),
     [rows]
@@ -492,7 +494,7 @@ export default function EditPackingPage({ params }: { params: any }) {
       const cL = parseFloat(r.custL || r.realL) || 0;
       const cP = parseFloat(r.custP || r.realP) || 0;
       const cPcs = parseFloat(r.custPcs || r.realPcs) || 0;
-      const m3 = r.custM3 > 0 ? r.custM3 : (cT * cL * cP * cPcs) / 1000000;
+      const m3 = r.custM3 > 0 ? r.custM3 : calculateSawnTimberVolume(cT, cL, cP, cPcs, packingUnit);
       return s + m3;
     }, 0),
     [rows]
@@ -934,17 +936,17 @@ export default function EditPackingPage({ params }: { params: any }) {
                 </TableRow>
                 {/* Header Level 2 */}
                 <TableRow>
-                  <TableHead className="w-[85px] text-center bg-blue-50/30 dark:bg-blue-950/20">T (cm)</TableHead>
-                  <TableHead className="w-[85px] text-center bg-blue-50/30 dark:bg-blue-950/20">L (cm)</TableHead>
-                  <TableHead className="w-[85px] text-center bg-blue-50/30 dark:bg-blue-950/20">P (cm)</TableHead>
+                  <TableHead className="w-[85px] text-center bg-blue-50/30 dark:bg-blue-950/20">T ({packingUnit})</TableHead>
+                  <TableHead className="w-[85px] text-center bg-blue-50/30 dark:bg-blue-950/20">L ({packingUnit})</TableHead>
+                  <TableHead className="w-[85px] text-center bg-blue-50/30 dark:bg-blue-950/20">P ({packingUnit})</TableHead>
                   <TableHead className="w-[85px] text-center bg-blue-50/30 dark:bg-blue-950/20">Pcs</TableHead>
                   <TableHead className="w-[110px] text-right border-r font-bold text-blue-700 dark:text-blue-400 bg-blue-50/30 dark:bg-blue-950/20">
                     Vol M³
                   </TableHead>
 
-                  <TableHead className="w-[85px] text-center bg-emerald-50/30 dark:bg-emerald-950/20">T (cm)</TableHead>
-                  <TableHead className="w-[85px] text-center bg-emerald-50/30 dark:bg-emerald-950/20">L (cm)</TableHead>
-                  <TableHead className="w-[85px] text-center bg-emerald-50/30 dark:bg-emerald-950/20">P (cm)</TableHead>
+                  <TableHead className="w-[85px] text-center bg-emerald-50/30 dark:bg-emerald-950/20">T ({packingUnit})</TableHead>
+                  <TableHead className="w-[85px] text-center bg-emerald-50/30 dark:bg-emerald-950/20">L ({packingUnit})</TableHead>
+                  <TableHead className="w-[85px] text-center bg-emerald-50/30 dark:bg-emerald-950/20">P ({packingUnit})</TableHead>
                   <TableHead className="w-[85px] text-center bg-emerald-50/30 dark:bg-emerald-950/20">Pcs</TableHead>
                   <TableHead className="w-[110px] text-right border-r font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50/30 dark:bg-emerald-950/20">
                     Vol M³
@@ -1035,7 +1037,7 @@ export default function EditPackingPage({ params }: { params: any }) {
                     </TableCell>
                     <TableCell className="p-1.5 text-right font-mono font-bold text-xs text-blue-600 dark:text-blue-400 pr-3 border-r bg-blue-50/10">
                       {(() => {
-                        const m3 = row.realM3 > 0 ? row.realM3 : ((parseFloat(row.realT) || 0) * (parseFloat(row.realL) || 0) * (parseFloat(row.realP) || 0) * (parseFloat(row.realPcs) || 0)) / 1000000;
+                        const m3 = row.realM3 > 0 ? row.realM3 : calculateSawnTimberVolume(parseFloat(row.realT) || 0, parseFloat(row.realL) || 0, parseFloat(row.realP) || 0, parseFloat(row.realPcs) || 0, packingUnit);
                         return m3 > 0 ? m3.toFixed(4) : "-";
                       })()}
                     </TableCell>
@@ -1095,7 +1097,7 @@ export default function EditPackingPage({ params }: { params: any }) {
                         const cL = parseFloat(row.custL || row.realL) || 0;
                         const cP = parseFloat(row.custP || row.realP) || 0;
                         const cPcs = parseFloat(row.custPcs || row.realPcs) || 0;
-                        const m3 = row.custM3 > 0 ? row.custM3 : (cT * cL * cP * cPcs) / 1000000;
+                        const m3 = row.custM3 > 0 ? row.custM3 : calculateSawnTimberVolume(cT, cL, cP, cPcs, packingUnit);
                         return m3 > 0 ? m3.toFixed(4) : "-";
                       })()}
                     </TableCell>
