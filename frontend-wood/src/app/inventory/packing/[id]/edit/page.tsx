@@ -79,6 +79,7 @@ export default function EditPackingPage({ params }: { params: any }) {
   const [warehouses, setWarehouses] = useState<any[]>([]);
   const [speciesList, setSpeciesList] = useState<any[]>(DEFAULT_SPECIES);
   const [submitting, setSubmitting] = useState(false);
+  const [packingUnit, setPackingUnit] = useState<TimberUnit>("cm");
   const [pageError, setPageError] = useState<string | null>(null);
   // AI OCR Import Modal State
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
