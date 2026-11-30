@@ -19,7 +19,8 @@ export default function PartaiListPage() {
   const [viewMode, setViewMode] = useState<'list' | 'folder'>('list');  const fetchPartais = async () => {
     try {
       const res = await PartaiAPI.getPartais();
-      setPartais(res || []);
+      const items = Array.isArray(res) ? res : res?.data || [];
+      setPartais(Array.isArray(items) ? items : []);
     } catch (e) {
       console.error(e);
     }
