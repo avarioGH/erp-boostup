@@ -421,8 +421,8 @@ export default function EditShipmentPage({ params }: { params: any }) {
           <CardContent className="p-4 md:p-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               
-              <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-muted-foreground">No. Surat Jalan / Muat</Label>
+              <div className="space-y-2 min-w-0">
+                <Label className="text-xs uppercase font-bold text-muted-foreground truncate block">No. Surat Jalan / Muat</Label>
                 <Input 
                   value={form.shipmentNumber} 
                   onChange={e => setForm({ ...form, shipmentNumber: e.target.value })} 
@@ -431,8 +431,8 @@ export default function EditShipmentPage({ params }: { params: any }) {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-muted-foreground">Nama Armada / Fuso</Label>
+              <div className="space-y-2 min-w-0">
+                <Label className="text-xs uppercase font-bold text-muted-foreground truncate block">Nama Armada / Fuso</Label>
                 <Input 
                   value={form.fusoName} 
                   onChange={e => setForm({ ...form, fusoName: e.target.value })} 
@@ -441,8 +441,8 @@ export default function EditShipmentPage({ params }: { params: any }) {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-muted-foreground">No. Polisi Kendaraan</Label>
+              <div className="space-y-2 min-w-0">
+                <Label className="text-xs uppercase font-bold text-muted-foreground truncate block">No. Polisi Kendaraan</Label>
                 <Input 
                   value={form.policeNumber} 
                   onChange={e => setForm({ ...form, policeNumber: e.target.value })} 
@@ -451,8 +451,8 @@ export default function EditShipmentPage({ params }: { params: any }) {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-muted-foreground">Nama Supir</Label>
+              <div className="space-y-2 min-w-0">
+                <Label className="text-xs uppercase font-bold text-muted-foreground truncate block">Nama Supir</Label>
                 <Input 
                   value={form.driverName} 
                   onChange={e => setForm({ ...form, driverName: e.target.value })} 
@@ -461,8 +461,8 @@ export default function EditShipmentPage({ params }: { params: any }) {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-muted-foreground">Tanggal Muat / Berangkat</Label>
+              <div className="space-y-2 min-w-0">
+                <Label className="text-xs uppercase font-bold text-muted-foreground truncate block">Tgl Muat / Berangkat</Label>
                 <Input 
                   type="date" 
                   value={form.shipmentDate} 
@@ -472,15 +472,15 @@ export default function EditShipmentPage({ params }: { params: any }) {
               </div>
 
               {/* GUDANG ASAL */}
-              <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-                  <WarehouseIcon className="w-3.5 h-3.5" /> Gudang Asal (Kayu Berkurang)
+              <div className="space-y-2 min-w-0">
+                <Label className="text-xs uppercase font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1.5 truncate">
+                  <WarehouseIcon className="w-3.5 h-3.5 shrink-0" /> Gudang Asal
                 </Label>
                 <Select 
                   value={form.warehouseId} 
                   onValueChange={(v: string | null) => setForm(f => ({ ...f, warehouseId: v || "" }))}
                 >
-                  <SelectTrigger className="font-semibold border-amber-300 dark:border-amber-700 bg-amber-50/20">
+                  <SelectTrigger className="w-full font-semibold border-amber-300 dark:border-amber-700 bg-amber-50/20">
                     <SelectValue placeholder="Pilih gudang asal...">
                       {selectedOriginWh ? (selectedOriginWh.name || selectedOriginWh.code) : "Pilih gudang asal..."}
                     </SelectValue>
@@ -496,9 +496,9 @@ export default function EditShipmentPage({ params }: { params: any }) {
               </div>
 
               {/* GUDANG TUJUAN */}
-              <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
-                  <WarehouseIcon className="w-3.5 h-3.5" /> Gudang Tujuan (Kayu Bertambah)
+              <div className="space-y-2 min-w-0">
+                <Label className="text-xs uppercase font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5 truncate">
+                  <WarehouseIcon className="w-3.5 h-3.5 shrink-0" /> Gudang Tujuan
                 </Label>
                 <Select 
                   value={form.destinationWarehouseId} 
@@ -511,9 +511,9 @@ export default function EditShipmentPage({ params }: { params: any }) {
                     }));
                   }}
                 >
-                  <SelectTrigger className="font-semibold border-emerald-300 dark:border-emerald-700 bg-emerald-50/20">
-                    <SelectValue placeholder="Pilih gudang tujuan transfer...">
-                      {selectedDestWh ? (selectedDestWh.name || selectedDestWh.code) : "Pilih gudang tujuan transfer..."}
+                  <SelectTrigger className="w-full font-semibold border-emerald-300 dark:border-emerald-700 bg-emerald-50/20">
+                    <SelectValue placeholder="Pilih gudang tujuan...">
+                      {selectedDestWh ? (selectedDestWh.name || selectedDestWh.code) : "Pilih gudang tujuan..."}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
@@ -531,8 +531,8 @@ export default function EditShipmentPage({ params }: { params: any }) {
                 </Select>
               </div>
 
-              <div className="space-y-2">
-                <Label className="text-xs uppercase font-bold text-muted-foreground">Keterangan / Tujuan Eksternal</Label>
+              <div className="space-y-2 min-w-0">
+                <Label className="text-xs uppercase font-bold text-muted-foreground truncate block">Tujuan Eksternal / Ket.</Label>
                 <Input 
                   value={form.destinationName} 
                   onChange={e => setForm({ ...form, destinationName: e.target.value })} 
