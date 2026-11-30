@@ -1642,12 +1642,12 @@ export default function CreateProcessingProjectPage() {
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 w-full lg:w-[260px] shrink-0">
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 w-full sm:w-auto lg:w-[300px] shrink-0">
               <button
                 type="button"
                 onClick={() => handleSubmit("CONFIRMED")}
                 disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold h-10 px-5 rounded-lg text-xs sm:text-sm shadow transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                className="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold h-11 px-4 rounded-xl text-xs sm:text-sm shadow transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap"
               >
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -1660,7 +1660,7 @@ export default function CreateProcessingProjectPage() {
                 type="button"
                 onClick={() => handleSubmit("DRAFT")}
                 disabled={submitting}
-                className="w-full inline-flex items-center justify-center gap-2 border border-input bg-background hover:bg-muted text-foreground font-medium h-9 px-5 rounded-lg text-xs shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                className="w-full inline-flex items-center justify-center gap-2 border border-input bg-background hover:bg-muted text-foreground font-medium h-10 px-4 rounded-xl text-xs sm:text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap"
               >
                 <Save className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
                 <span>Simpan Sebagai Draft</span>
