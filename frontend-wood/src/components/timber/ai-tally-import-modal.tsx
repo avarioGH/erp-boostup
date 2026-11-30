@@ -29,6 +29,8 @@ export function AiTallyImportModal({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [parsedPreview, setParsedPreview] = useState<any[] | null>(null);
+  const [rekapDoc, setRekapDoc] = useState<{ totalPcs?: number; totalVolume?: number } | null>(null);
+  const [selectedUnit, setSelectedUnit] = useState<"cm" | "mm" | "m">("cm");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -103,10 +105,19 @@ export function AiTallyImportModal({
     try {
       const res = await AiAPI.parseTallyDocument(selectedFile, workflowType);
       if (res && res.items && Array.isArray(res.items) && res.items.length > 0) {
+        // Detect initial unit if length is already small (< 50) e.g. in meters
+        if (workflowType === "RAW_LOG" && res.items[0]?.length && Number(res.items[0].length) <= 20) {
+          setSelectedUnit("m");
+        } else {
+          setSelectedUnit("cm");
+        }
         setParsedPreview(res.items);
+        if (res.rekap) {
+          setRekapDoc(res.rekap);
+        }
         toast({
           title: "Berhasil Membaca Dokumen!",
-          description: `AI berhasil mengekstrak ${res.items.length} baris data kayu. Anda dapat mengedit baris sebelum dimasukkan ke tabel.`,
+          description: `AI berhasil membaca ${res.items.length} baris data kayu via Vision. Silakan tinjau sebelum disimpan.`,
         });
       } else {
         throw new Error("AI tidak menemukan baris data kayu yang valid pada dokumen ini.");
@@ -140,6 +151,58 @@ export function AiTallyImportModal({
     setParsedPreview(updated);
   };
 
+  const handleUnitChange = (newUnit: "cm" | "mm" | "m") => {
+    if (newUnit === selectedUnit || !parsedPreview) {
+      setSelectedUnit(newUnit);
+      return;
+    }
+
+    // Convert length between units
+    const updated = parsedPreview.map((item) => {
+      let len = Number(item.length) || 0;
+      if (workflowType === "RAW_LOG") {
+        if (selectedUnit === "cm" && newUnit === "m") {
+          len = Number((len / 100).toFixed(2));
+        } else if (selectedUnit === "m" && newUnit === "cm") {
+          len = Math.round(len * 100);
+        } else if (selectedUnit === "cm" && newUnit === "mm") {
+          len = Math.round(len * 10);
+        } else if (selectedUnit === "mm" && newUnit === "cm") {
+          len = Number((len / 10).toFixed(1));
+        } else if (selectedUnit === "m" && newUnit === "mm") {
+          len = Math.round(len * 1000);
+        } else if (selectedUnit === "mm" && newUnit === "m") {
+          len = Number((len / 1000).toFixed(3));
+        }
+        return { ...item, length: len };
+      } else {
+        let t = Number(item.thickness) || 0;
+        let w = Number(item.width) || 0;
+        if (selectedUnit === "cm" && newUnit === "mm") {
+          t = Math.round(t * 10);
+          w = Math.round(w * 10);
+          len = Math.round(len * 10);
+        } else if (selectedUnit === "mm" && newUnit === "cm") {
+          t = Number((t / 10).toFixed(1));
+          w = Number((w / 10).toFixed(1));
+          len = Number((len / 10).toFixed(1));
+        } else if (selectedUnit === "cm" && newUnit === "m") {
+          t = Number((t / 100).toFixed(3));
+          w = Number((w / 100).toFixed(3));
+          len = Number((len / 100).toFixed(2));
+        } else if (selectedUnit === "m" && newUnit === "cm") {
+          t = Math.round(t * 100);
+          w = Math.round(w * 100);
+          len = Math.round(len * 100);
+        }
+        return { ...item, thickness: t, width: w, length: len };
+      }
+    });
+
+    setSelectedUnit(newUnit);
+    setParsedPreview(updated);
+  };
+
   const handleDeleteRow = (index: number) => {
     if (!parsedPreview) return;
     const updated = parsedPreview.filter((_, i) => i !== index);
@@ -154,10 +217,11 @@ export function AiTallyImportModal({
         {
           logNumber: `LOG-${parsedPreview.length + 1}`,
           species: "MERBAU",
-          length: 400,
+          length: selectedUnit === "m" ? 4 : 400,
           d1: 30,
           d2: 30,
           rt: 30,
+          pcs: 1,
         },
       ]);
     } else {
@@ -189,6 +253,7 @@ export function AiTallyImportModal({
           d1,
           d2,
           rt,
+          pcs: 1,
         };
       } else {
         return {
@@ -210,6 +275,7 @@ export function AiTallyImportModal({
     setSelectedFile(null);
     setPreviewUrl(null);
     setParsedPreview(null);
+    setRekapDoc(null);
     setErrorMsg(null);
     setIsLoading(false);
   };
@@ -336,12 +402,37 @@ export function AiTallyImportModal({
           {/* PARSED DATA EDITABLE PREVIEW TABLE */}
           {parsedPreview && (
             <div className="border rounded-xl overflow-hidden shadow-sm bg-card space-y-3 p-3 border-emerald-500/40">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-sm">
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Hasil Ekstraksi AI: {parsedPreview.length} Baris Kayu (Bisa Diedit Langsung)</span>
+                  <span>Hasil Ekstraksi AI: {parsedPreview.length} Baris Kayu</span>
                 </div>
                 <div className="flex items-center gap-2">
+                  {/* Satuan Selector */}
+                  <div className="flex items-center gap-1 bg-muted px-2 py-0.5 rounded text-xs">
+                    <span className="text-muted-foreground">Satuan:</span>
+                    <button
+                      type="button"
+                      onClick={() => handleUnitChange("cm")}
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${selectedUnit === "cm" ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      cm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUnitChange("mm")}
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${selectedUnit === "mm" ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      mm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleUnitChange("m")}
+                      className={`px-1.5 py-0.5 rounded text-[11px] font-bold ${selectedUnit === "m" ? "bg-primary text-white" : "text-muted-foreground hover:text-foreground"}`}
+                    >
+                      m
+                    </button>
+                  </div>
                   <Button
                     type="button"
                     variant="outline"
@@ -351,11 +442,21 @@ export function AiTallyImportModal({
                   >
                     <Plus className="w-3.5 h-3.5" /> Tambah Baris
                   </Button>
-                  <Badge variant="secondary" className="text-xs bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                    Siap Dimasukkan ke Tabel
-                  </Badge>
                 </div>
               </div>
+
+              {/* Rekapitulasi Match Summary Bar */}
+              {rekapDoc && (
+                <div className="flex items-center justify-between bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 px-3 py-2 rounded-lg text-xs">
+                  <span className="text-blue-800 dark:text-blue-300 font-medium">
+                    📌 <strong>Tercetak di Rekap Nota:</strong> {(rekapDoc as any).totalLogs ?? rekapDoc.totalPcs ?? parsedPreview.length} {workflowType === "RAW_LOG" ? "Batang" : "Pcs"} | {rekapDoc.totalVolume ?? "-"} m³
+                  </span>
+                  <span className="text-emerald-700 dark:text-emerald-400 font-bold">
+                    Terekstrak: {workflowType === "RAW_LOG" ? parsedPreview.length : parsedPreview.reduce((s, it) => s + (Number(it.pcs) || 1), 0)} {workflowType === "RAW_LOG" ? "Batang" : "Pcs"} |{" "}
+                    {parsedPreview.reduce((s, it) => s + (Number(it.volume) || 0), 0).toFixed(4)} m³
+                  </span>
+                </div>
+              )}
 
               <div className="max-h-72 overflow-y-auto border rounded-lg shadow-inner">
                 <table className="w-full text-xs text-left">
@@ -366,7 +467,7 @@ export function AiTallyImportModal({
                         <>
                           <th className="p-2 min-w-[100px]">No Log</th>
                           <th className="p-2 min-w-[120px]">Spesies</th>
-                          <th className="p-2 w-20 text-right">P (cm/m)</th>
+                          <th className="p-2 w-20 text-right">P ({selectedUnit})</th>
                           <th className="p-2 w-20 text-right">D1 (cm)</th>
                           <th className="p-2 w-20 text-right">D2 (cm)</th>
                           <th className="p-2 w-20 text-right">RT (cm)</th>

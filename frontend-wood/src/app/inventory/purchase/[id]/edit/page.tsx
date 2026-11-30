@@ -461,11 +461,12 @@ export default function EditPurchasePage() {
 
     if (form.purchaseType === 'raw-log') {
       const formatted = parsedRows.map((r, i) => {
-        const length = Number(r.length) || 0;
+        const lenRaw = Number(r.length) || 0;
+        const length = logUnit === 'm' && lenRaw > 50 ? (lenRaw / 100) : (logUnit === 'cm' && lenRaw > 0 && lenRaw <= 50 ? lenRaw * 100 : lenRaw);
         const d1 = Number(r.d1) || 0;
         const d2 = Number(r.d2) || d1;
         const rt = Number(r.rt) || ((d1 > 0 && d2 > 0) ? Math.round(((d1 + d2) / 2) * 10) / 10 : (d1 || d2 || 0));
-        const vol = calculateLogVolume(length, d1, d2, rt);
+        const vol = calculateLogVolume(length, d1, d2, rt, logUnit);
 
         return {
           logNumber: r.logNumber || `LOG-${i + 1}`,
@@ -826,41 +827,6 @@ export default function EditPurchasePage() {
                 <TabsTrigger value="sawn-timber">Beli Kayu Gergajian (Sawn Timber)</TabsTrigger>
                 <TabsTrigger value="raw-log">Beli Log Bulat (Raw Log / DUKB)</TabsTrigger>
               </TabsList>
-
-              <TabsContent value="sawn-timber" className="space-y-4">
-                <SawnTimberSpreadsheet
-                  defaultUnit={sawnUnit}
-                  onUnitChange={(u) => setSawnUnit(u)}
-                  initialRows={form.items.map((it: any) => ({
-                    species: it.species || "MERBAU",
-                    grade: it.grade || "A",
-                    thickness: it.purchaseThickness || "",
-                    width: it.purchaseWidth || "",
-                    length: it.purchaseLength || "",
-                    pcs: it.quantityPcs || "",
-                    m3: it.volumeM3 || 0,
-                  }))}
-                  speciesList={speciesList}
-                  defaultSpecies="MERBAU"
-                  showSpecies={true}
-                  onChange={(updatedRows: SawnTallyRow[]) => {
-                    const mappedItems = updatedRows.map(r => ({
-                      species: r.species || "MERBAU",
-                      grade: r.grade || "A",
-                      purchaseThickness: parseFloat(String(r.thickness).replace(",", ".")) || 0,
-                      purchaseWidth: parseFloat(String(r.width).replace(",", ".")) || 0,
-                      purchaseLength: parseFloat(String(r.length).replace(",", ".")) || 0,
-                      quantityPcs: parseInt(String(r.pcs)) || 0,
-                      volumeM3: Number(r.m3) || 0,
-                      unitPrice: 0,
-                      timberVariantId: r.timberVariantId || "",
-                      batch: "UNKNOWN",
-                      notes: r.species || "SAWN-TIMBER",
-                    }));
-                    setForm(prev => ({ ...prev, items: mappedItems }));
-                  }}
-                />
-              </TabsContent>
 
               <TabsContent value="sawn-timber" className="space-y-4">
                 <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b pb-3">

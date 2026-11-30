@@ -593,7 +593,7 @@ HANYA jawab sesuai dengan pertanyaan yang diajukan. Jangan menawarkan hal lain. 
   }
 
   /**
-   * Parse Timber Tally Document/Photo using OCR (Tesseract.js) + LLM (Juan Router/Gemma/Laguna)
+   * Parse Timber Tally Document/Photo using Gemini Multimodal Vision with OCR fallback
    */
   async parseTallyDocument(
     companyId: string,
@@ -607,64 +607,137 @@ HANYA jawab sesuai dengan pertanyaan yang diajukan. Jangan menawarkan hal lain. 
       this.prisma.timberGrade.findMany({ select: { code: true, name: true } }).catch(() => []),
     ]);
 
-    const knownSpecies = speciesList.map(s => s.name).join(', ') || 'MERBAU, MERANTI, BENGKIRAI, ULIN, JATI, SONOKELING, MAHONI';
+    const knownSpecies = speciesList.map(s => s.name).join(', ') || 'MERBAU, MERANTI, BENGKIRAI, ULIN, JATI, SONOKELING, MAHONI, KNR';
     const knownGrades = gradeList.map(g => g.name).join(', ') || 'A, B, C, EXPORT, STANDARD, AFKIR';
 
     const base64Data = fileBuffer.toString('base64');
-    const dataUrl = `data:${mimeType};base64,${base64Data}`;
+    const imageMime = mimeType && mimeType.startsWith('image/') ? mimeType : 'image/jpeg';
 
-    // Prompt for Direct Multimodal Vision
-    let visionPrompt = '';
-    if (workflowType === 'RAW_LOG') {
-      visionPrompt = `Kamu adalah sistem AI OCR spesialis industri kayu log bulat (DUKB / Raw Logs).
-Tugasmu: Periksa gambar lembar ukur/tabel kayu ini secara visual, baca tabel atau baris catatannya, dan ubah setiap baris log kayu menjadi JSON array.
+    // 2. Try Gemini Multimodal Vision First (High precision vision)
+    const geminiApiKey = process.env.GEMINI_API_KEY || 'AIzaSyB9ZSJdjNqS8Um7x7CHdHY7ZP2LFOI16lk';
+    const geminiModels = ['gemini-flash-lite-latest', 'gemini-3.5-flash-lite', 'gemini-3.5-flash'];
 
-Daftar Jenis Kayu umum: [${knownSpecies}].
+    let visionResult: any = null;
 
-Format Output (HANYA JSON array of objects, tanpa teks pengantar/markdown):
-[
-  {
-    "logNumber": "string (nomor log/trm dari tabel/foto, misal: '101' atau 'LOG-101')",
-    "species": "string (nama jenis kayu, misal: 'MERBAU' atau 'ULIN')",
-    "length": number (panjang dalam meter, misal: 4.5),
-    "d1": number (diameter pangkal D1 dalam cm, misal: 42),
-    "d2": number (diameter ujung D2 dalam cm, misal: 45),
-    "rt": number (rata-rata diameter dalam cm),
-    "notes": "string opsional"
-  }
-]
+    if (geminiApiKey && mimeType.startsWith('image/')) {
+      for (const modelName of geminiModels) {
+        try {
+          this.logger.log(`Attempting Vision AI extraction with model: ${modelName}...`);
+          let visionPrompt = '';
+          if (workflowType === 'RAW_LOG') {
+            visionPrompt = `Analisa dokumen lembar ukur kayu log bulat (DUKB / Raw Logs) ini secara visual.
+Daftar Jenis Kayu: [${knownSpecies}]. Jika tertera singkatan (contoh MRT = MERANTI, KNR = KENARI, MRB = MERBAU), gunakan nama jenis kayu lengkap.
+Format output HANYA JSON murni:
+{
+  "rekap": { "totalLogs": number, "totalVolume": number },
+  "items": [
+    {
+      "logNumber": "string (nomor log/batang/trm)",
+      "species": "string (nama jenis kayu, misal: MERANTI)",
+      "length": number (Panjang persis seperti tertulis di dokumen tanpa pembagian/konversi. Contoh jika di kolom Panjang tertulis 400, kembalikan 400; jika tertulis 4, kembalikan 4),
+      "d1": number (diameter pangkal dalam cm),
+      "d2": number (diameter ujung dalam cm),
+      "rt": number (rata-rata diameter dalam cm),
+      "volume": number (volume m3 jika tercetak di tabel),
+      "notes": "string opsional"
+    }
+  ]
+}
+Aturan:
+- BACA ANGKA PANJANG PERSIS SEPERTI YANG TERCETAK DI DOKUMEN: Jika tertulis 400, kembalikan 400 (JANGAN dibagi 100 menjadi 4).
+- Jangan sertakan baris header atau subtotal di dalam items.
+- Rekap totalLogs dan totalVolume ambil dari baris JUMLAH / TOTAL pada dokumen jika ada.
+- Kembalikan HANYA JSON valid.`;
+          } else {
+            visionPrompt = `Analisa dokumen tally kayu olahan / gergajian (Sawn Timber) ini secara visual dengan sangat teliti.
+Daftar Jenis Kayu: [${knownSpecies}]. Default jika tidak tertera: "MERANTI" atau "KNR".
+Daftar Grade: [${knownGrades}]. Default: "A".
 
-ATURAN:
-1. Kembalikan HANYA JSON array valid [ ... ].
-2. Angka harus numerik murni tanpa satuan (contoh: 4.5, bukan '4.5m').
-3. Abaikan baris judul/header tabel.`;
-    } else {
-      visionPrompt = `Kamu adalah sistem AI OCR spesialis industri kayu gergajian (Sawn Timber Tally).
-Tugasmu: Periksa gambar lembar tally kayu ini secara visual, baca tabel catatan ukuran kayu, dan ubah setiap baris menjadi JSON array.
+STRUKTUR TABEL:
+- Dokumen seringkali memiliki beberapa kolom tabel (Kiri dan Kanan), bundle subtotal baris (biasanya memiliki kata 'Total' atau range panjang), dan tabel Rekapitulasi di bagian bawah.
+- Ekstrak 'rekap': { 'totalPcs': number, 'totalVolume': number } dari tabel Rekapitulasi / ringkasan jika ada.
+- Ekstrak HANYA baris item kayu fisik ke dalam array 'items'. JANGAN masukkan baris subtotal akumulasi bundle ke dalam array items.
+- Jika suatu bundle hanya terdiri dari 1 baris item tunggal, ambil baris tersebut.
+- Jika sel NO.BDL atau JENIS kosong di baris kelanjutan, teruskan (inherit) dari baris sebelumnya.
+- Pastikan desimal terbaca tepat: contoh 4.7 bukan 47; 3.7 bukan 37; 6.7 bukan 67; 11.2 bukan 112; 13.5 bukan 135.
+- Format keluaran HANYA valid JSON murni:
+{
+  "rekap": { "totalPcs": number, "totalVolume": number },
+  "items": [
+    {
+      "bundleNo": "string",
+      "species": "string",
+      "grade": "string (default: 'A')",
+      "thickness": number (Tebal dalam cm atau mm),
+      "width": number (Lebar dalam cm atau mm),
+      "length": number (Panjang dalam cm atau mm),
+      "pcs": number (Jumlah batang fisik),
+      "volume": number (Volume m3 tercetak),
+      "notes": "string opsional"
+    }
+  ]
+}`;
+          }
 
-Daftar Jenis Kayu: [${knownSpecies}].
-Daftar Grade: [${knownGrades}].
+          const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${geminiApiKey}`;
+          const res = await fetch(geminiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: visionPrompt },
+                  { inline_data: { mime_type: imageMime, data: base64Data } }
+                ]
+              }],
+              generationConfig: {
+                response_mime_type: 'application/json',
+                temperature: 0.0
+              }
+            })
+          });
 
-Format Output (HANYA JSON array of objects, tanpa teks pengantar/markdown):
-[
-  {
-    "species": "string (jenis kayu, default: 'MERANTI')",
-    "grade": "string (kualitas, default: 'A')",
-    "thickness": number (Tebal T dalam cm, misal: 4 atau 4.2),
-    "width": number (Lebar L dalam cm, misal: 16 atau 21),
-    "length": number (Panjang P dalam cm, misal: 245 atau 400),
-    "pcs": number (Jumlah batang/PCS, misal: 24),
-    "notes": "string opsional"
-  }
-]
-
-ATURAN:
-1. Kembalikan HANYA JSON array valid [ ... ].
-2. Angka harus numerik murni tanpa satuan (contoh: 4.2, bukan '4.2cm').
-3. Abaikan baris judul/header tabel.`;
+          const resData = await res.json();
+          if (resData.candidates && resData.candidates[0]) {
+            const rawText = resData.candidates[0].content.parts[0].text;
+            const parsed = JSON.parse(rawText);
+            if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+              this.logger.log(`Vision AI extraction successful with ${modelName}! Extracted ${parsed.items.length} items.`);
+              visionResult = parsed;
+              break;
+            }
+          } else {
+            this.logger.warn(`Model ${modelName} returned error: ${JSON.stringify(resData.error || resData)}`);
+          }
+        } catch (visErr: any) {
+          this.logger.warn(`Vision AI failed on ${modelName}: ${visErr.message}`);
+        }
+      }
     }
 
-    // 2. High-Precision Row-by-Row Tesseract OCR (Fast & Highly Accurate for Table Notas)
+    // If Vision AI succeeded, apply deterministic wood tally cleanup
+    if (visionResult && visionResult.items && visionResult.items.length > 0) {
+      const cleanedItems = this.cleanAndNormalizeTallyItems(visionResult.items, workflowType, visionResult.rekap);
+      let rekapData = visionResult.rekap || null;
+      if (rekapData) {
+        const totalCount = rekapData.totalLogs || rekapData.totalPcs || cleanedItems.length;
+        rekapData = {
+          ...rekapData,
+          totalLogs: totalCount,
+          totalPcs: totalCount,
+        };
+      }
+      return {
+        success: true,
+        workflowType,
+        engine: 'Gemini-Multimodal-Vision',
+        rekap: rekapData,
+        count: cleanedItems.length,
+        items: cleanedItems,
+      };
+    }
+
+    // 3. Fallback: Full-page Tesseract OCR + LLM
     let sliceItems: any[] = [];
     let extractedText = '';
 
@@ -829,6 +902,102 @@ ${extractedText.slice(0, 4000)}
     };
   }
 
+  /**
+   * Post-process and normalize tally items extracted from AI Vision
+   */
+  private cleanAndNormalizeTallyItems(rawItems: any[], workflowType: string, rekap: any): any[] {
+    if (workflowType === 'RAW_LOG') {
+      return rawItems.map((item, idx) => {
+        let length = Number(item.length) || 0;
+        let d1 = Number(item.d1) || 0;
+        let d2 = Number(item.d2) || 0;
+        let rt = Number(item.rt) || (d1 && d2 ? Math.round((d1 + d2) / 2) : d1 || d2 || 0);
+
+        // Keep raw length exactly as read from document (e.g. 400 if 400, 4 if 4)
+        // For volume calculation: if length > 50 it is in cm (e.g. 400 cm -> 4.0 m)
+        const lengthInM = length > 50 ? length / 100 : length;
+        const calculatedVolume = Number(((0.7854 * Math.pow(rt / 100, 2) * lengthInM)).toFixed(4));
+        const finalVolume = item.volume ? Number(item.volume) : calculatedVolume;
+
+        return {
+          logNumber: item.logNumber || `LOG-${idx + 1}`,
+          species: (item.species || 'MERANTI').toUpperCase().trim(),
+          length, // EXACT raw value from document
+          d1,
+          d2,
+          rt,
+          pcs: 1, // each log is 1 piece
+          volume: finalVolume,
+          notes: item.notes || '',
+        };
+      });
+    }
+
+    // SAWN_TIMBER cleanup
+    const cleaned: any[] = [];
+    for (let i = 0; i < rawItems.length; i++) {
+      const it = rawItems[i];
+      let thickness = Number(it.thickness) || Number(it.t) || 0;
+      let width = Number(it.width) || Number(it.l) || 0;
+      let length = Number(it.length) || Number(it.p) || 0;
+      let pcs = Number(it.pcs) || 0;
+      let volume = Number(it.volume) || 0;
+      let bundleNo = (it.bundleNo || it.noBdl || '').toString().trim();
+      let species = (it.species || it.jenis || 'MERANTI').toString().toUpperCase().trim();
+
+      // Normalize dimensions if in mm (e.g. thickness > 20 like 47 mm -> 4.7 cm)
+      if (thickness >= 20 && thickness < 200) {
+        // If length is range or subtotal, skip
+      }
+
+      // Check if this row is a duplicate bundle subtotal
+      // E.g. bundle subtotal that repeats the exact same pcs as previous item in single-item bundle
+      if (i > 0) {
+        const prev = rawItems[i - 1];
+        if (
+          prev.bundleNo === bundleNo &&
+          prev.pcs === pcs &&
+          (it.thickness >= 20 || it.length >= 1000 || /total/i.test(it.notes || ''))
+        ) {
+          // This is a subtotal summary row for a 1-item bundle, skip duplicate
+          continue;
+        }
+      }
+
+      // Normalization of thickness & width to cm canonical units
+      if (thickness >= 20) {
+        thickness = Number((thickness / 10).toFixed(1));
+      }
+      if (width >= 50) {
+        width = Number((width / 10).toFixed(1));
+      }
+      if (length >= 1000) {
+        length = Math.round(length / 10);
+      }
+
+      // Deterministic volume check: (T cm * L cm * P cm) / 1,000,000 * pcs
+      const calculatedVol = Number(((thickness * width * length * pcs) / 1000000).toFixed(4));
+      if (!volume || Math.abs(volume - calculatedVol) > 0.05) {
+        // Use calculated volume if doc volume is missing or distorted
+        volume = calculatedVol;
+      }
+
+      cleaned.push({
+        bundleNo: bundleNo || `BDL-${cleaned.length + 1}`,
+        species: species || 'MERANTI',
+        grade: it.grade || 'A',
+        thickness,
+        width,
+        length,
+        pcs,
+        volume,
+        notes: it.notes || '',
+      });
+    }
+
+    return cleaned;
+  }
+
   private fallbackRegexParser(text: string, workflowType: string): any[] {
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     const results: any[] = [];
@@ -984,8 +1153,9 @@ ${extractedText.slice(0, 4000)}
     const d1 = diamCandidates[0] ? diamCandidates[0].val : 50;
     const d2 = diamCandidates[1] ? diamCandidates[1].val : d1;
     const rt = diamCandidates[2] ? diamCandidates[2].val : Math.round(((d1 + d2) / 2) * 10) / 10;
-    const len = lengthCandidate ? (lengthCandidate.val === 400 ? 4 : lengthCandidate.val) : 4;
-    const vol = Number(((0.7854 * Math.pow(rt / 100, 2) * len)).toFixed(2));
+    const len = lengthCandidate ? lengthCandidate.val : 400;
+    const lengthInM = len > 50 ? len / 100 : len;
+    const vol = Number(((0.7854 * Math.pow(rt / 100, 2) * lengthInM)).toFixed(2));
 
     return {
       logNumber: logNo,
@@ -994,6 +1164,7 @@ ${extractedText.slice(0, 4000)}
       d1,
       d2,
       rt,
+      pcs: 1,
       volume: vol,
       notes: ''
     };

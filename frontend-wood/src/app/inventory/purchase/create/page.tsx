@@ -135,21 +135,33 @@ export default function CreatePurchasePage() {
   const [creatingSupplier, setCreatingSupplier] = useState(false)
 
   const handleCreateSupplier = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newSupplierName) return;
-    setCreatingSupplier(true)
+    e.preventDefault();
+    const cleanName = newSupplierName.trim();
+    if (!cleanName) return;
+    setCreatingSupplier(true);
     try {
-      const res = await api.post('/inventory/master-data/timber-source', { name: newSupplierName, code: "SUP-" + Math.floor(Math.random() * 10000), type: "SUPPLIER" })
-      setSources([res.data, ...sources])
-      setForm({...form, sourceId: res.data.id})
-      setIsSupplierModalOpen(false)
-      setNewSupplierName("")
+      const res = await api.post('/inventory/master-data/timber-source', {
+        name: cleanName,
+        code: "SUP-" + Math.floor(1000 + Math.random() * 9000),
+        type: "SUPPLIER",
+      });
+      const created = res.data?.data || res.data;
+      if (created && created.id) {
+        setSources(prev => {
+          const exists = prev.some(s => s.id === created.id);
+          return exists ? prev.map(s => s.id === created.id ? created : s) : [created, ...prev];
+        });
+        setForm(prev => ({ ...prev, sourceId: created.id }));
+      }
+      setIsSupplierModalOpen(false);
+      setNewSupplierName("");
     } catch (err: any) {
-      console.error(err)
+      console.error(err);
+      alert("Gagal menyimpan supplier: " + (err?.response?.data?.message || err.message || "Pastikan koneksi server tersedia"));
     } finally {
-      setCreatingSupplier(false)
+      setCreatingSupplier(false);
     }
-  }
+  };
 
   const handleCreateVariant = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -519,18 +531,29 @@ export default function CreatePurchasePage() {
         setGradeList(Array.isArray(rawGrade) && rawGrade.length > 0 ? rawGrade : DEFAULT_GRADES);
         setPartais(rawPartais);
 
-        // Auto select active warehouse if set in localStorage
+        // Auto select active warehouse if set in localStorage, or fallback to first warehouse
+        let selectedWhId = "";
         if (typeof window !== "undefined") {
           const storedWh = localStorage.getItem("active_warehouse");
           if (storedWh) {
             try {
               const parsed = JSON.parse(storedWh);
-              if (parsed && parsed.id) {
-                setForm(prev => prev.warehouseId ? prev : ({ ...prev, warehouseId: parsed.id }));
+              if (parsed && parsed.id && whList.some((w: any) => w.id === parsed.id)) {
+                selectedWhId = parsed.id;
               }
             } catch (e) {}
           }
         }
+        if (!selectedWhId && whList.length > 0) {
+          selectedWhId = whList[0].id;
+        }
+        const srcList = Array.isArray(rawSrc) ? rawSrc : [];
+        const firstSrcId = srcList.length > 0 ? srcList[0].id : "";
+        setForm(prev => ({
+          ...prev,
+          warehouseId: (prev.warehouseId && whList.some((w: any) => w.id === prev.warehouseId)) ? prev.warehouseId : selectedWhId,
+          sourceId: (prev.sourceId && srcList.some((s: any) => s.id === prev.sourceId)) ? prev.sourceId : (prev.sourceId || firstSrcId),
+        }));
       } catch (err) {
         console.error(err);
       }
@@ -577,11 +600,12 @@ export default function CreatePurchasePage() {
 
     if (form.purchaseType === 'raw-log') {
       const formatted = parsedRows.map((r, i) => {
-        const length = Number(r.length) || 0;
+        const lenRaw = Number(r.length) || 0;
+        const length = logUnit === 'm' && lenRaw > 50 ? (lenRaw / 100) : (logUnit === 'cm' && lenRaw > 0 && lenRaw <= 50 ? lenRaw * 100 : lenRaw);
         const d1 = Number(r.d1) || 0;
         const d2 = Number(r.d2) || d1;
         const rt = Number(r.rt) || ((d1 > 0 && d2 > 0) ? Math.round(((d1 + d2) / 2) * 10) / 10 : (d1 || d2 || 0));
-        const vol = calculateLogVolume(length, d1, d2, rt);
+        const vol = calculateLogVolume(length, d1, d2, rt, logUnit);
 
         return {
           logNumber: r.logNumber || `LOG-${i + 1}`,
@@ -889,7 +913,7 @@ export default function CreatePurchasePage() {
                     }}
                     className="h-6 text-xs text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 px-2 flex items-center gap-1 font-semibold"
                   >
-                    <Plus className="w-3.5 h-3.5" /> + Supplier Baru
+                    <Plus className="w-3.5 h-3.5" /> Supplier Baru
                   </Button>
                 </div>
                 <div className="flex gap-2">
