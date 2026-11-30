@@ -1141,9 +1141,9 @@ ${extractedText.slice(0, 4000)}
       }
     }
 
-    const logCandidate = nums.find(n => n.val >= 8000 && n.val <= 9999);
-    const lengthCandidate = nums.find(n => n.val === 400 || n.val === 4);
-    const diamCandidates = nums.filter(n => n.val >= 25 && n.val <= 120 && n.val !== 400);
+    const logCandidate = nums.find(n => n.val >= 1000 && n.val <= 99999);
+    const lengthCandidate = nums.find(n => n.val === 400 || n.val === 4 || (n.val >= 3 && n.val <= 12) || (n.val >= 300 && n.val <= 1200));
+    const diamCandidates = nums.filter(n => n.val >= 20 && n.val <= 200 && n.val !== 400 && n !== logCandidate);
 
     if (!logCandidate && diamCandidates.length < 2) {
       return null;
@@ -1153,7 +1153,12 @@ ${extractedText.slice(0, 4000)}
     const d1 = diamCandidates[0] ? diamCandidates[0].val : 50;
     const d2 = diamCandidates[1] ? diamCandidates[1].val : d1;
     const rt = diamCandidates[2] ? diamCandidates[2].val : Math.round(((d1 + d2) / 2) * 10) / 10;
-    const len = lengthCandidate ? lengthCandidate.val : 400;
+    
+    // Normalize length: If 4 or <= 20, in cm context it is 400 cm (4.00 meters)
+    let len = lengthCandidate ? lengthCandidate.val : 400;
+    if (len > 0 && len <= 20) {
+      len = Math.round(len * 100);
+    }
     const lengthInM = len > 50 ? len / 100 : len;
     const vol = Number(((0.7854 * Math.pow(rt / 100, 2) * lengthInM)).toFixed(2));
 

@@ -7,7 +7,8 @@ import { Input } from"@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from"@/components/ui/select"
 import { Checkbox } from"@/components/ui/checkbox"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Loader2, ArrowLeft, Save, Calculator } from"lucide-react"
+import { Loader2, ArrowLeft, Save, Calculator, Sparkles } from"lucide-react"
+import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal"
 import { useRouter, useSearchParams } from"next/navigation"
 import { useToast } from"@/hooks/use-toast"
 
@@ -20,6 +21,32 @@ export default function CreateInputLogPage() {
  const [availableLogs, setAvailableLogs] = useState<any[]>([])
  const [loading, setLoading] = useState(true)
  const [submitting, setSubmitting] = useState(false)
+ const [isAiModalOpen, setIsAiModalOpen] = useState(false)
+
+ const handleAiDataParsed = (parsedRows: any[]) => {
+   if (!Array.isArray(parsedRows) || parsedRows.length === 0) return;
+   const matchedIds: string[] = [...selectedIds];
+   parsedRows.forEach((r: any) => {
+     const code = String(r.logNumber || r.bundleNo || "").trim().toLowerCase();
+     const len = Number(r.length) || 0;
+     const lenM = len > 50 ? len / 100 : len;
+     const d1 = Number(r.d1) || Number(r.rt) || 0;
+     const found = availableLogs.find((l: any) => {
+       if (matchedIds.includes(l.id)) return false;
+       if (code && (String(l.trimNumber || "").toLowerCase().includes(code) || String(l.rawLog?.logNumber || "").toLowerCase().includes(code))) return true;
+       if (lenM > 0 && d1 > 0 && Math.abs((l.length || 0) - lenM) <= 0.2 && Math.abs((l.averageDiameter || l.diameter1 || 0) - d1) <= 2) return true;
+       return false;
+     });
+     if (found && !matchedIds.includes(found.id)) {
+       matchedIds.push(found.id);
+     }
+   });
+   setSelectedIds(matchedIds);
+   toast({
+     title: "AI Auto-Match Log Trimming",
+     description: `Berhasil mencocokkan dan memilih ${matchedIds.length} log trimming dari foto dokumen.`,
+   });
+ }
 
  const [form, setForm] = useState({ date:"", shift:"1", machine:"1", locationId:"", batch:"", notes:"" })
  const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -96,7 +123,18 @@ export default function CreateInputLogPage() {
  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
  <div className="lg:col-span-2">
  <Card className="shadow-sm h-full">
- <CardHeader className="border-b bg-muted/10 pb-4"><CardTitle className="text-base font-bold">Select Trimmed Logs</CardTitle></CardHeader>
+ <CardHeader className="border-b bg-muted/10 pb-4 flex flex-row items-center justify-between">
+  <CardTitle className="text-base font-bold">Select Trimmed Logs</CardTitle>
+  <Button
+    type="button"
+    size="sm"
+    onClick={() => setIsAiModalOpen(true)}
+    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs h-8 shadow-sm flex items-center gap-1.5"
+  >
+    <Sparkles className="w-3.5 h-3.5" />
+    <span>✨ AI Auto-Input (Foto / WA)</span>
+  </Button>
+</CardHeader>
  <CardContent className="p-0">
  <div className="max-h-[400px] overflow-y-auto">
     <Table>
@@ -151,6 +189,12 @@ export default function CreateInputLogPage() {
  </div>
  </div>
  </form>
+ <AiTallyImportModal
+   isOpen={isAiModalOpen}
+   onClose={() => setIsAiModalOpen(false)}
+   workflowType="RAW_LOG"
+   onDataParsed={handleAiDataParsed}
+ />
  </div>
  )
 }

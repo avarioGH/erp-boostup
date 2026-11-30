@@ -8,6 +8,7 @@ import { Plus, Trash2, ArrowDown, Copy, ClipboardPaste, RotateCcw, Camera, Loade
 import { api } from "@/lib/api";
 import { TimberUnit, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit";
 import { TimberUnitSelector } from "@/components/timber/timber-unit-selector";
+import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal";
 
 export interface CustomColumn {
   id: string;
@@ -190,63 +191,36 @@ export function SawnTimberSpreadsheet({
     }
   }, [initialRows, defaultSpecies, defaultGrade, defaultProductType, createEmptyRow]);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isScanning, setIsScanning] = useState(false);
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
 
-  const handleScanImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleAiDataParsed = (parsedItems: any[]) => {
+    if (!Array.isArray(parsedItems) || parsedItems.length === 0) return;
 
-    setIsScanning(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("workflowType", "SAWN_TIMBER");
-
-      const res = await api.post("/api/ai/parse-tally", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+    setRows(prev => {
+      const existingFilled = prev.filter(r => parseFlexibleNumber(r.pcs) > 0 || parseFlexibleNumber(r.thickness) > 0);
+      const newRows: SawnTallyRow[] = parsedItems.map((it: any) => {
+        const t = Number(it.thickness || 0);
+        const w = Number(it.width || 0);
+        const p = Number(it.length || 0);
+        const pcs = Number(it.pcs || 1);
+        return {
+          species: it.species || defaultSpecies,
+          grade: it.grade || defaultGrade,
+          productType: defaultProductType,
+          thickness: t > 0 ? t : "",
+          width: w > 0 ? w : "",
+          length: p > 0 ? p : "",
+          pcs: pcs > 0 ? pcs : "",
+          m3: calcRowM3(t, w, p, pcs, unit),
+          notes: it.notes || "Hasil Scan AI",
+        };
       });
 
-      const extractedItems = res.data?.items || [];
-      if (!Array.isArray(extractedItems) || extractedItems.length === 0) {
-        alert("AI tidak mendeteksi baris ukuran kayu pada foto tersebut. Pastikan foto tegak dan jelas.");
-        return;
-      }
-
-      setRows(prev => {
-        const existingFilled = prev.filter(r => parseFlexibleNumber(r.pcs) > 0 || parseFlexibleNumber(r.thickness) > 0);
-        const newRows: SawnTallyRow[] = extractedItems.map((it: any) => {
-          const t = Number(it.thickness || 0);
-          const w = Number(it.width || 0);
-          const p = Number(it.length || 0);
-          const pcs = Number(it.pcs || 1);
-          return {
-            species: it.species || defaultSpecies,
-            grade: it.grade || defaultGrade,
-            productType: defaultProductType,
-            thickness: t > 0 ? t : "",
-            width: w > 0 ? w : "",
-            length: p > 0 ? p : "",
-            pcs: pcs > 0 ? pcs : "",
-            m3: calcRowM3(t, w, p, pcs, unit),
-            notes: it.notes || "Hasil Scan AI",
-          };
-        });
-
-        const merged = [...existingFilled, ...newRows];
-        while (merged.length < 8) merged.push(createEmptyRow());
-        notifyParent(merged);
-        return merged;
-      });
-
-      alert(`Berhasil mengekstrak ${extractedItems.length} baris ukuran kayu dari foto.`);
-    } catch (err: any) {
-      console.error("Scan AI Error:", err);
-      alert(err?.response?.data?.message || err?.message || "Gagal memproses gambar dengan AI.");
-    } finally {
-      setIsScanning(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
+      const merged = [...existingFilled, ...newRows];
+      while (merged.length < 8) merged.push(createEmptyRow());
+      notifyParent(merged);
+      return merged;
+    });
   };
 
   const [activeCell, setActiveCell] = useState<{ row: number; col: string } | null>(null);
@@ -965,6 +939,15 @@ export function SawnTimberSpreadsheet({
             >
               <RotateCcw className="w-3.5 h-3.5 mr-1" /> Bersihkan Kosong
             </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsAiModalOpen(true)}
+              className="h-7 text-xs bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold shadow-sm flex items-center gap-1"
+              title="Scan foto lembar tally atau paste foto dari WhatsApp"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> ✨ AI Auto-Input (Foto / WA)
+            </Button>
           </div>
         )}
       </div>
@@ -1530,6 +1513,13 @@ export function SawnTimberSpreadsheet({
           <option key={s.id || sIdx} value={s.name || s.code} />
         ))}
       </datalist>
-    </div>
+    
+      <AiTallyImportModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        workflowType="SAWN_TIMBER"
+        onDataParsed={handleAiDataParsed}
+      />
+</div>
   );
 }

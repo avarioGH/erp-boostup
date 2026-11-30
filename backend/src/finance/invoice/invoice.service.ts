@@ -16,7 +16,7 @@ export class InvoiceService {
 
   async create(companyId: string, data: any) {
     let targetCompanyId = companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }

@@ -20,7 +20,7 @@ export class TimberVariantController {
   @Get()
   async findAll(@Request() req: any) {
     let targetCompanyId = req.user?.company_id || req.user?.companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
@@ -41,7 +41,7 @@ export class TimberVariantController {
   @Post()
   async create(@Request() req: any, @Body() data: any) {
     let targetCompanyId = req.user?.company_id || req.user?.companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }

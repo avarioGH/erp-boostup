@@ -11,7 +11,7 @@ export class TimberSourceService {
 
   async findAll(company_id?: string) {
     let targetCompanyId = company_id;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
@@ -30,9 +30,21 @@ export class TimberSourceService {
   }
 
   async create(data: CreateTimberSourceDto) {
-    const code = (data.code || '').trim() || (data.name ? data.name.substring(0, 4).toUpperCase() + '-' + Math.floor(Math.random() * 1000) : 'SRC-' + Date.now());
+    const cleanName = (data.name || '').trim();
+    if (cleanName && data.company_id) {
+      const existing = await this.prisma.timberSource.findFirst({
+        where: {
+          company_id: data.company_id,
+          name: { equals: cleanName, mode: 'insensitive' },
+        },
+      });
+      if (existing) {
+        return existing;
+      }
+    }
+    const code = (data.code || '').trim() || (cleanName ? cleanName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase() + '-' + Math.floor(1000 + Math.random() * 9000) : 'SRC-' + Date.now());
     const type = (data.type || '').trim() || 'SUPPLIER';
-    return this.prisma.timberSource.create({ data: { ...data, code, type } as any });
+    return this.prisma.timberSource.create({ data: { ...data, name: cleanName || data.name, code, type } as any });
   }
 
   async update(id: string, data: any, company_id: string) {

@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from"@/comp
 import { Button } from"@/components/ui/button"
 import { Input } from"@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from"@/components/ui/select"
-import { Loader2, ArrowLeft, Save, Calculator, AlertCircle } from"lucide-react"
+import { Loader2, ArrowLeft, Save, Calculator, AlertCircle, Sparkles } from"lucide-react"
+import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal"
 import { useRouter } from"next/navigation"
 import { useToast } from"@/hooks/use-toast"
 
@@ -17,6 +18,25 @@ export default function CreateTrimmedLogPage({ params }: { params: Promise<{ id:
  const [trimInfo, setTrimInfo] = useState<any>(null)
  const [loading, setLoading] = useState(true)
  const [submitting, setSubmitting] = useState(false)
+ const [isAiModalOpen, setIsAiModalOpen] = useState(false)
+
+ const handleAiDataParsed = (parsedRows: any[]) => {
+   if (!Array.isArray(parsedRows) || parsedRows.length === 0) return;
+   const r = parsedRows[0];
+   const rawLen = Number(r.length) || 0;
+   const lenMeters = rawLen > 50 ? (rawLen / 100) : rawLen;
+   const d1 = Number(r.d1) || 0;
+   const d2 = Number(r.d2) || d1;
+   const rt = Number(r.rt) || ((d1 && d2) ? Math.round(((d1 + d2) / 2) * 10) / 10 : d1);
+   setForm(prev => ({
+     ...prev,
+     length: lenMeters > 0 ? String(lenMeters) : prev.length,
+     diameter1: d1 > 0 ? String(d1) : prev.diameter1,
+     diameter2: d2 > 0 ? String(d2) : prev.diameter2,
+     manualAvg: rt > 0 ? String(rt) : prev.manualAvg,
+   }));
+   toast({ title: "AI Auto-Input Berhasil", description: "Ukuran hasil trimming berhasil diisi dari foto dokumen." });
+ }
 
  const [form, setForm] = useState({
  length:"", diameter1:"", diameter2:"", diameter3:"", diameter4:"",
@@ -134,7 +154,18 @@ export default function CreateTrimmedLogPage({ params }: { params: Promise<{ id:
  <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-6">
  <div className="md:col-span-2 space-y-6">
  <Card className="shadow-sm">
- <CardHeader className="border-b bg-muted/10 pb-4"><CardTitle className="text-[16px] font-semibold">Measurements</CardTitle></CardHeader>
+ <CardHeader className="border-b bg-muted/10 pb-4 flex flex-row items-center justify-between">
+  <CardTitle className="text-[16px] font-semibold">Measurements</CardTitle>
+  <Button
+    type="button"
+    size="sm"
+    onClick={() => setIsAiModalOpen(true)}
+    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs h-8 shadow-sm flex items-center gap-1.5"
+  >
+    <Sparkles className="w-3.5 h-3.5" />
+    <span>✨ AI Auto-Input (Foto / WA)</span>
+  </Button>
+</CardHeader>
  <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-4 gap-4">
  <div className="space-y-2 md:col-span-4">
                 <div className="flex justify-between items-center">
@@ -188,6 +219,12 @@ export default function CreateTrimmedLogPage({ params }: { params: Promise<{ id:
  </Button>
  </div>
  </form>
+ <AiTallyImportModal
+   isOpen={isAiModalOpen}
+   onClose={() => setIsAiModalOpen(false)}
+   workflowType="RAW_LOG"
+   onDataParsed={handleAiDataParsed}
+ />
  </div>
  )
 }

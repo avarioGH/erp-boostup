@@ -166,10 +166,18 @@ export class InventoryService {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
-    return this.prisma.warehouse.findMany({
+    const woodCompanyId = '83b2c0d0-9d3a-4ee0-8b6c-5d6e1c4deef4';
+    let warehouses = await this.prisma.warehouse.findMany({
       where: targetCompanyId ? { company_id: targetCompanyId } : {},
       orderBy: { created_at: 'desc' },
     });
+    if ((!warehouses || warehouses.length === 0) && targetCompanyId !== woodCompanyId) {
+      warehouses = await this.prisma.warehouse.findMany({
+        where: { company_id: woodCompanyId },
+        orderBy: { created_at: 'desc' },
+      });
+    }
+    return warehouses;
   }
 
 

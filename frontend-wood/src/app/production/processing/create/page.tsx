@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TimberUnit, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit";
 import { TimberUnitSelector } from "@/components/timber/timber-unit-selector";
+import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal";
 import { 
   ArrowLeft, 
   Plus, 
@@ -152,6 +153,68 @@ export default function CreateProcessingProjectPage() {
 
   // Selected Step to add
   const [selectedTypeToAdd, setSelectedTypeToAdd] = useState<string>("");
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+  const [aiTargetSheet, setAiTargetSheet] = useState<{ type: "input" | "step"; stepIndex?: number }>({ type: "input" });
+
+  const openAiForInput = () => {
+    setAiTargetSheet({ type: "input" });
+    setIsAiModalOpen(true);
+  };
+
+  const openAiForStep = (stepIndex: number) => {
+    setAiTargetSheet({ type: "step", stepIndex });
+    setIsAiModalOpen(true);
+  };
+
+  const handleAiDataParsed = (parsedRows: any[]) => {
+    if (!Array.isArray(parsedRows) || parsedRows.length === 0) return;
+
+    const defaultSpec = inputRows[0]?.species || speciesList[0]?.name || "MERBAU";
+    const mappedRows: SizeRow[] = parsedRows.map((r: any, idx: number) => {
+      const tVal = String(r.thickness ?? r.t ?? "");
+      const wVal = String(r.width ?? r.l ?? "");
+      const lVal = String(r.length ?? r.p ?? "");
+      const pcsVal = String(r.pcs ?? r.quantityPcs ?? "1");
+      const bdlVal = String(r.bundleNo ?? r.bundle ?? r.noBdl ?? `BND-${idx + 1}`);
+      const spVal = (r.species || r.jenis || defaultSpec).toUpperCase();
+      return {
+        bundleNo: bdlVal,
+        species: spVal,
+        t: tVal,
+        w: wVal,
+        l: lVal,
+        pcs: pcsVal,
+        volumeM3: calcVolume(tVal, wVal, lVal, pcsVal),
+        customData: {},
+      };
+    });
+
+    if (aiTargetSheet.type === "input") {
+      setInputRows(prev => {
+        const filled = prev.filter(r => (parseFloat(r.t) || 0) > 0 || (parseInt(r.pcs) || 0) > 0);
+        return filled.length > 0 ? [...filled, ...mappedRows] : mappedRows;
+      });
+      toast({
+        title: "AI Berhasil Mengisi Bahan Awal",
+        description: `${mappedRows.length} baris ukuran berhasil dimasukkan ke Sheet 1 (Bahan Awal).`,
+      });
+    } else if (aiTargetSheet.type === "step" && aiTargetSheet.stepIndex !== undefined) {
+      const sIdx = aiTargetSheet.stepIndex;
+      setSteps(prev => {
+        const updated = [...prev];
+        if (!updated[sIdx]) return prev;
+        const step = { ...updated[sIdx] };
+        const filled = step.rows.filter(r => (parseFloat(r.t) || 0) > 0 || (parseInt(r.pcs) || 0) > 0);
+        step.rows = filled.length > 0 ? [...filled, ...mappedRows] : mappedRows;
+        updated[sIdx] = step;
+        return updated;
+      });
+      toast({
+        title: "AI Berhasil Mengisi Tahap Proses",
+        description: `${mappedRows.length} baris ukuran berhasil dimasukkan ke Sheet ${sIdx + 2} (${steps[sIdx]?.name || ""}).`,
+      });
+    }
+  };
 
   // Initial Material Input (Dipotong dari Stok Fisik)
   const [inputRows, setInputRows] = useState<SizeRow[]>([
@@ -427,7 +490,7 @@ export default function CreateProcessingProjectPage() {
     });
   };
 
-  // Navigasi Vertikal Enter sperti Excel
+  // Navigasi Vertikal Enter & Panah seperti Excel
   const handleKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
     prefix: string,
@@ -435,7 +498,7 @@ export default function CreateProcessingProjectPage() {
     columnKey: string,
     stepIndex?: number
   ) => {
-    if (e.key === "Enter") {
+    if (e.key === "Enter" || e.key === "ArrowDown") {
       e.preventDefault();
       const isInput = prefix === "input";
       const totalRows = isInput ? inputRows.length : (steps[stepIndex ?? 0]?.rows.length || 0);
@@ -457,7 +520,16 @@ export default function CreateProcessingProjectPage() {
           nextInput.focus();
           nextInput.select();
         }
-      }, 50);
+      }, 30);
+    } else if (e.key === "ArrowUp" && rowIndex > 0) {
+      e.preventDefault();
+      const prevRow = rowIndex - 1;
+      const prevId = `${prefix}-${columnKey}-${prevRow}`;
+      const prevInput = document.getElementById(prevId) as HTMLInputElement;
+      if (prevInput) {
+        prevInput.focus();
+        prevInput.select();
+      }
     }
   };
 
@@ -922,7 +994,7 @@ export default function CreateProcessingProjectPage() {
       {/* TAB CONTENT 1: BAHAN INPUT AWAL */}
       {activeSheetTab === "input" && (
         <Card className="border shadow-sm border-blue-200 dark:border-blue-900/40 animate-in fade-in duration-200">
-          <CardHeader className="py-3 px-4 md:px-5 border-b bg-blue-50/50 dark:bg-blue-950/20 flex flex-row items-center justify-between">
+          <CardHeader className="py-3 px-4 md:px-5 border-b bg-blue-50/50 dark:bg-blue-950/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div>
               <CardTitle className="text-sm font-bold flex items-center gap-2 text-blue-900 dark:text-blue-300">
                 <ArrowDownCircle className="w-4 h-4 text-blue-600 dark:text-blue-400" />
@@ -932,9 +1004,20 @@ export default function CreateProcessingProjectPage() {
                 Isi ukuran kayu awal yang diambil untuk diproses. Kubikasi: <span className="font-mono font-bold">(T cm × L cm × P cm × Pcs) / 1.000.000</span>. Tekan <kbd className="px-1 py-0.5 border rounded bg-background text-[10px]">Enter</kbd> untuk lompat ke baris bawah.
               </CardDescription>
             </div>
-            <div className="text-right">
-              <span className="text-xs font-semibold text-blue-900 dark:text-blue-300 block">Total Bahan Awal:</span>
-              <span className="text-sm font-mono font-bold text-blue-700 dark:text-blue-400">{totalInputPcs} Pcs • {totalInputM3.toFixed(4)} M³</span>
+            <div className="flex items-center gap-3 flex-wrap">
+              <Button
+                type="button"
+                size="sm"
+                onClick={openAiForInput}
+                className="h-8 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs shadow-sm flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>✨ AI Auto-Input (Foto / WA)</span>
+              </Button>
+              <div className="text-right">
+                <span className="text-xs font-semibold text-blue-900 dark:text-blue-300 block">Total Bahan Awal:</span>
+                <span className="text-sm font-mono font-bold text-blue-700 dark:text-blue-400">{totalInputPcs} Pcs • {totalInputM3.toFixed(4)} M³</span>
+              </div>
             </div>
           </CardHeader>
           <CardContent className="p-0">
@@ -1149,6 +1232,18 @@ export default function CreateProcessingProjectPage() {
                     {stepYield.toFixed(1)}% <span className="text-muted-foreground font-normal">({stepTotalM3.toFixed(4)} M³)</span>
                   </span>
                 </div>
+
+                {/* AI Auto-Input button for this step */}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => openAiForStep(sIdx)}
+                  className="h-7 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-[11px] shadow-sm flex items-center gap-1"
+                  title="Scan foto tally untuk tahap ini"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  <span>✨ AI Auto-Input (Foto / WA)</span>
+                </Button>
 
                 {/* Copy helper */}
                 <Button
@@ -1514,58 +1609,73 @@ export default function CreateProcessingProjectPage() {
       {/* SUMMARY DASHBOARD CARD (ALWAYS VISIBLE AT BOTTOM) */}
       <Card className="border shadow-md bg-gradient-to-r from-blue-50/50 via-background to-emerald-50/50 dark:from-blue-950/20 dark:via-card dark:to-emerald-950/20">
         <CardContent className="p-5 sm:p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6 items-center">
-            <div className="space-y-1">
-              <span className="text-xs font-semibold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
-                <ArrowDownCircle className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Bahan Awal (Input)
-              </span>
-              <div className="text-2xl font-bold font-mono text-blue-700 dark:text-blue-400">
-                {totalInputM3.toFixed(4)} <span className="text-sm font-normal">M³</span>
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 flex-1">
+              <div className="space-y-1">
+                <span className="text-xs font-semibold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
+                  <ArrowDownCircle className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" /> Bahan Awal (Input)
+                </span>
+                <div className="text-2xl font-bold font-mono text-blue-700 dark:text-blue-400">
+                  {totalInputM3.toFixed(4)} <span className="text-sm font-normal">M³</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{totalInputPcs} PCS kayu dipotong</p>
               </div>
-              <p className="text-[11px] text-muted-foreground">{totalInputPcs} PCS kayu dipotong</p>
+
+              <div className="space-y-1">
+                <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
+                  <ArrowUpCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" /> Hasil Akhir (Output)
+                </span>
+                <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                  {totalFinalOutputM3.toFixed(4)} <span className="text-sm font-normal">M³</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{totalFinalOutputPcs} PCS produk jadi masuk stok</p>
+              </div>
+
+              <div className="space-y-1">
+                <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" /> Rendemen Kumulatif
+                </span>
+                <div className="text-2xl font-bold font-mono text-foreground">
+                  {cumulativeYield.toFixed(1)}%
+                </div>
+                <p className="text-[11px] text-muted-foreground">Rasio konversi dari bahan awal</p>
+              </div>
             </div>
 
-            <div className="space-y-1">
-              <span className="text-xs font-semibold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
-                <ArrowUpCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" /> Hasil Akhir (Output)
-              </span>
-              <div className="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                {totalFinalOutputM3.toFixed(4)} <span className="text-sm font-normal">M³</span>
-              </div>
-              <p className="text-[11px] text-muted-foreground">{totalFinalOutputPcs} PCS produk jadi masuk stok</p>
-            </div>
-
-            <div className="space-y-1">
-              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Rendemen Kumulatif
-              </span>
-              <div className="text-2xl font-bold font-mono text-foreground">
-                {cumulativeYield.toFixed(1)}%
-              </div>
-              <p className="text-[11px] text-muted-foreground">Rasio konversi dari bahan awal</p>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Button
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 w-full lg:w-[260px] shrink-0">
+              <button
+                type="button"
                 onClick={() => handleSubmit("CONFIRMED")}
                 disabled={submitting}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-10 shadow-sm"
+                className="w-full inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-semibold h-10 px-5 rounded-lg text-xs sm:text-sm shadow transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
               >
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <CheckCircle2 className="w-4 h-4 mr-2" />}
-                Konfirmasi & Mutasi Stok
-              </Button>
-              <Button
-                variant="outline"
+                {submitting ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                )}
+                <span>Konfirmasi & Mutasi Stok</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => handleSubmit("DRAFT")}
                 disabled={submitting}
-                className="w-full h-8 text-xs"
+                className="w-full inline-flex items-center justify-center gap-2 border border-input bg-background hover:bg-muted text-foreground font-medium h-9 px-5 rounded-lg text-xs shadow-sm transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
               >
-                <Save className="w-3.5 h-3.5 mr-1.5" /> Simpan Sebagai Draft
-              </Button>
+                <Save className="w-3.5 h-3.5 shrink-0 text-muted-foreground" />
+                <span>Simpan Sebagai Draft</span>
+              </button>
             </div>
           </div>
         </CardContent>
       </Card>
+
+      <AiTallyImportModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        workflowType="SAWN_TIMBER"
+        onDataParsed={handleAiDataParsed}
+      />
     </div>
   );
 }

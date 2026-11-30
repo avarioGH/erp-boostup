@@ -49,13 +49,13 @@ export class PurchaseService {
 
   async create(companyId: string, data: any) {
     let targetCompanyId = companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
 
     const { logItems = [] } = data;
-    const {
+    let {
       purchaseNumber,
       purchaseDate,
       sourceId,
@@ -65,14 +65,26 @@ export class PurchaseService {
       partaiId,
     } = data;
 
+    if (!warehouseId || !(await this.prisma.warehouse.findUnique({ where: { id: warehouseId } }).catch(() => null))) {
+      const defWh = await this.prisma.warehouse.findFirst({
+        where: targetCompanyId ? { company_id: targetCompanyId } : {},
+      });
+      if (defWh) warehouseId = defWh.id;
+    }
+
+    if (!sourceId || !(await this.prisma.timberSource.findUnique({ where: { id: sourceId } }).catch(() => null))) {
+      const defSrc = await this.prisma.timberSource.findFirst({
+        where: targetCompanyId ? { company_id: targetCompanyId } : {},
+      });
+      if (defSrc) sourceId = defSrc.id;
+    }
+
     // Validate if purchaseNumber exists
     const existing = await this.prisma.timberPurchase.findUnique({
       where: { purchaseNumber },
     });
     if (existing) {
-      throw new BadRequestException(
-        `Purchase with number ${purchaseNumber} already exists`,
-      );
+      purchaseNumber = `${purchaseNumber}-${Math.floor(10 + Math.random() * 90)}`;
     }
 
     const isDirectlyReceived = (data.status === 'RECEIVED' || data.isReceived === true);
@@ -385,7 +397,7 @@ export class PurchaseService {
                     purchaseLogItemId: item.id,
                     logNumber: logNum,
                     species: item.species || 'UNKNOWN',
-                    speciesId: item.speciesId && /^[0-9a-fA-F]{24}$/.test(item.speciesId) ? item.speciesId : null,
+                    speciesId: item.speciesId && (/^[0-9a-fA-F]{24}$/.test(item.speciesId) || /^[0-9a-fA-F-]{36}$/.test(item.speciesId)) ? item.speciesId : null,
                     originalLength: len,
                     diameter1: d1,
                     diameter2: d2,
@@ -406,7 +418,7 @@ export class PurchaseService {
                     purchaseLogItemId: item.id,
                     logNumber: `${logNum}-${Date.now().toString().slice(-4)}`,
                     species: item.species || 'UNKNOWN',
-                    speciesId: item.speciesId && /^[0-9a-fA-F]{24}$/.test(item.speciesId) ? item.speciesId : null,
+                    speciesId: item.speciesId && (/^[0-9a-fA-F]{24}$/.test(item.speciesId) || /^[0-9a-fA-F-]{36}$/.test(item.speciesId)) ? item.speciesId : null,
                     originalLength: len,
                     diameter1: d1,
                     diameter2: d2,
@@ -433,7 +445,7 @@ export class PurchaseService {
   async confirm(id: string, companyId: string) {
     return runWithTransactionRetry(this.prisma, async (tx) => {
       let targetCompanyId = companyId;
-      if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+      if (!targetCompanyId) {
         const firstCompany = await this.prisma.company.findFirst();
         if (firstCompany) targetCompanyId = firstCompany.id;
       }
@@ -469,7 +481,7 @@ export class PurchaseService {
   async markAsReceived(id: string, companyId: string, data?: any) {
     return runWithTransactionRetry(this.prisma, async (tx) => {
       let targetCompanyId = companyId;
-      if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+      if (!targetCompanyId) {
         const firstCompany = await this.prisma.company.findFirst();
         if (firstCompany) targetCompanyId = firstCompany.id;
       }
@@ -803,7 +815,7 @@ export class PurchaseService {
                   purchaseLogItemId: item.id,
                   logNumber: logNum,
                   species: item.species || incoming?.species || 'UNKNOWN',
-                  speciesId: (incoming?.speciesId && /^[0-9a-fA-F]{24}$/.test(incoming.speciesId)) ? incoming.speciesId : (item.speciesId && /^[0-9a-fA-F]{24}$/.test(item.speciesId) ? item.speciesId : null),
+                  speciesId: (incoming?.speciesId && (/^[0-9a-fA-F]{24}$/.test(incoming.speciesId) || /^[0-9a-fA-F-]{36}$/.test(incoming.speciesId))) ? incoming.speciesId : (item.speciesId && (/^[0-9a-fA-F]{24}$/.test(item.speciesId) || /^[0-9a-fA-F-]{36}$/.test(item.speciesId)) ? item.speciesId : null),
                   originalLength: len,
                   diameter1: d1,
                   diameter2: d2,
@@ -826,7 +838,7 @@ export class PurchaseService {
                   purchaseLogItemId: item.id,
                   logNumber: `${logNum}-${Date.now().toString().slice(-4)}`,
                   species: item.species || incoming?.species || 'UNKNOWN',
-                  speciesId: (incoming?.speciesId && /^[0-9a-fA-F]{24}$/.test(incoming.speciesId)) ? incoming.speciesId : (item.speciesId && /^[0-9a-fA-F]{24}$/.test(item.speciesId) ? item.speciesId : null),
+                  speciesId: (incoming?.speciesId && (/^[0-9a-fA-F]{24}$/.test(incoming.speciesId) || /^[0-9a-fA-F-]{36}$/.test(incoming.speciesId))) ? incoming.speciesId : (item.speciesId && (/^[0-9a-fA-F]{24}$/.test(item.speciesId) || /^[0-9a-fA-F-]{36}$/.test(item.speciesId)) ? item.speciesId : null),
                   originalLength: len,
                   diameter1: d1,
                   diameter2: d2,
@@ -913,7 +925,7 @@ export class PurchaseService {
   async cancel(id: string, companyId: string) {
     return runWithTransactionRetry(this.prisma, async (tx) => {
       let targetCompanyId = companyId;
-      if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+      if (!targetCompanyId) {
         const firstCompany = await this.prisma.company.findFirst();
         if (firstCompany) targetCompanyId = firstCompany.id;
       }
@@ -1000,7 +1012,7 @@ export class PurchaseService {
 
   async findAll(companyId?: string) {
     let targetCompanyId = companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
@@ -1024,12 +1036,12 @@ export class PurchaseService {
       throw new NotFoundException('Purchase not found');
 
     let targetCompanyId = companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
 
-    const isObjectId = /^[0-9a-fA-F]{24}$/.test(id);
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(id) || /^[0-9a-fA-F-]{36}$/.test(id);
     const purchase = await this.prisma.timberPurchase.findFirst({
       where: isObjectId
         ? { id }
@@ -1111,7 +1123,7 @@ export class PurchaseService {
 
   async updatePurchase(id: string, data: any) {
     return runWithTransactionRetry(this.prisma, async (tx) => {
-      const isObjectId = /^[0-9a-fA-F]{24}$/.test(id);
+      const isObjectId = /^[0-9a-fA-F]{24}$/.test(id) || /^[0-9a-fA-F-]{36}$/.test(id);
       const purchase = await tx.timberPurchase.findFirst({
         where: isObjectId ? { id } : { purchaseNumber: id },
         include: { items: true, logItems: true },
@@ -1367,7 +1379,7 @@ export class PurchaseService {
                   purchaseLogItemId: item.id,
                   logNumber: logNum,
                   species: item.species || 'UNKNOWN',
-                  speciesId: item.speciesId && /^[0-9a-fA-F]{24}$/.test(item.speciesId) ? item.speciesId : null,
+                  speciesId: item.speciesId && (/^[0-9a-fA-F]{24}$/.test(item.speciesId) || /^[0-9a-fA-F-]{36}$/.test(item.speciesId)) ? item.speciesId : null,
                   originalLength: len,
                   diameter1: d1,
                   diameter2: d2,
@@ -1388,7 +1400,7 @@ export class PurchaseService {
                   purchaseLogItemId: item.id,
                   logNumber: `${logNum}-${Date.now().toString().slice(-4)}`,
                   species: item.species || 'UNKNOWN',
-                  speciesId: item.speciesId && /^[0-9a-fA-F]{24}$/.test(item.speciesId) ? item.speciesId : null,
+                  speciesId: item.speciesId && (/^[0-9a-fA-F]{24}$/.test(item.speciesId) || /^[0-9a-fA-F-]{36}$/.test(item.speciesId)) ? item.speciesId : null,
                   originalLength: len,
                   diameter1: d1,
                   diameter2: d2,

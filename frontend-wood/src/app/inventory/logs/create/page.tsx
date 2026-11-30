@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Loader2, ArrowLeft, Save, Plus, Trash2, Calculator } from "lucide-react"
+import { Loader2, ArrowLeft, Save, Plus, Trash2, Calculator, Sparkles } from "lucide-react"
+import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 
@@ -20,6 +21,33 @@ export default function MassCreateRawLogPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [lengthUnit, setLengthUnit] = useState<'m' | 'cm' | 'mm'>('m')
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false)
+
+  const handleAiDataParsed = (parsedRows: any[]) => {
+    if (!Array.isArray(parsedRows) || parsedRows.length === 0) return;
+    const mapped = parsedRows.map((r: any, idx: number) => {
+      const lenRaw = Number(r.length) || 0;
+      const lenFormatted = lengthUnit === 'm' && lenRaw > 50 ? (lenRaw / 100) : (lengthUnit === 'cm' && lenRaw > 0 && lenRaw <= 50 ? lenRaw * 100 : lenRaw);
+      const d1 = Number(r.d1) || 0;
+      const d2 = Number(r.d2) || d1;
+      const rt = Number(r.rt) || ((d1 > 0 && d2 > 0) ? Math.round(((d1 + d2) / 2) * 10) / 10 : d1);
+      return {
+        id: Date.now().toString() + "-" + idx,
+        logNumber: r.logNumber || `LOG-${idx + 1}`,
+        length: lenFormatted ? String(lenFormatted) : "",
+        d1: d1 ? String(d1) : "",
+        d2: d2 ? String(d2) : "",
+        d3: "",
+        d4: "",
+        gerowong: "",
+        avgDia: rt ? String(rt) : "",
+      };
+    });
+    setRows(prev => {
+      const filled = prev.filter(r => r.logNumber || r.length || r.d1);
+      return filled.length > 0 ? [...filled, ...mapped] : mapped;
+    });
+  }
 
   useEffect(() => {
     const saved = localStorage.getItem('erp_length_unit_pref')
@@ -307,9 +335,20 @@ export default function MassCreateRawLogPage() {
             <CardTitle className="text-base font-bold">2. Log Input Data</CardTitle>
             <CardDescription className="mt-1">Gunakan tombol TAB untuk pindah kolom, dan ENTER untuk baris baru.</CardDescription>
           </div>
-          <div className="text-right">
-            <span className="text-sm text-muted-foreground mr-2">Total Net M&sup3;:</span>
-            <span className="text-xl font-bold text-primary">{totalNet.toFixed(4)}</span>
+          <div className="flex items-center gap-3 flex-wrap">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsAiModalOpen(true)}
+              className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs h-8 shadow-sm flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>✨ AI Auto-Input (Foto / WA)</span>
+            </Button>
+            <div className="text-right">
+              <span className="text-sm text-muted-foreground mr-2">Total Net M&sup3;:</span>
+              <span className="text-xl font-bold text-primary">{totalNet.toFixed(4)}</span>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="pt-0 p-0 overflow-x-auto">
@@ -385,6 +424,13 @@ export default function MassCreateRawLogPage() {
           Simpan Semua Data
         </Button>
       </div>
+
+      <AiTallyImportModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        workflowType="RAW_LOG"
+        onDataParsed={handleAiDataParsed}
+      />
     </div>
   )
 }

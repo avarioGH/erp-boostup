@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Loader2, ArrowLeft, Save, Info, MapPin, Box, Factory, Ruler } from "lucide-react"
+import { Loader2, ArrowLeft, Save, Info, MapPin, Box, Factory, Ruler, Sparkles } from "lucide-react"
+import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal"
 import { useRouter, useSearchParams } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 
@@ -20,6 +21,24 @@ export default function CreateOutputPage() {
   const [grades, setGrades] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false)
+
+  const handleAiDataParsed = (parsedRows: any[]) => {
+    if (!Array.isArray(parsedRows) || parsedRows.length === 0) return;
+    const r = parsedRows[0];
+    const t = Number(r.thickness) || 0;
+    const w = Number(r.width) || 0;
+    const l = Number(r.length) || 0;
+    const pcs = Number(r.pcs) || 1;
+    setItem(prev => ({
+      ...prev,
+      thickness: t > 0 ? String(t < 15 ? t * 10 : t) : prev.thickness,
+      width: w > 0 ? String(w < 50 ? w * 10 : w) : prev.width,
+      length: l > 0 ? String(l < 600 ? l * 10 : l) : prev.length,
+      quantityPcs: pcs > 0 ? String(pcs) : prev.quantityPcs,
+    }));
+    toast({ title: "AI Auto-Input Berhasil", description: "Dimensi output berhasil diisi dari foto dokumen." });
+  }
 
   const [form, setForm] = useState({ partaiId: partaiIdFromUrl, date: "", shift: "1", locationId: "", inputLogId: inputLogIdFromUrl, batch: "", notes: "", consumedVolume: "" })
   const [item, setItem] = useState({ gradeId: "", grade: "", thickness: "", width: "", length: "", quantityPcs: "" })
@@ -148,8 +167,17 @@ export default function CreateOutputPage() {
 
         {/* Product Details */}
         <Card className="bg-card rounded-xl border border-border shadow-sm">
-          <CardHeader className="p-4 md:p-5 border-b border-border/50 bg-muted/10">
+          <CardHeader className="p-4 md:p-5 border-b border-border/50 bg-muted/10 flex flex-row items-center justify-between">
             <CardTitle className="text-base font-bold flex items-center gap-2"><Box className="w-4 h-4 text-emerald-600" /> TIMBER VARIANT</CardTitle>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsAiModalOpen(true)}
+              className="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-xs h-8 shadow-sm flex items-center gap-1.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>✨ AI Auto-Input (Foto / WA)</span>
+            </Button>
           </CardHeader>
           <CardContent className="p-4 md:p-6 grid grid-cols-1 gap-6">
             
@@ -222,6 +250,12 @@ export default function CreateOutputPage() {
           </Button>
         </div>
       </form>
+      <AiTallyImportModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        workflowType="SAWN_TIMBER"
+        onDataParsed={handleAiDataParsed}
+      />
     </div>
   )
 }

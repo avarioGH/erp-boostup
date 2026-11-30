@@ -1,13 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { MemoryCacheService } from '../common/memory-cache.service';
 
 @Injectable()
 export class ReportService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly cache: MemoryCacheService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async getInventoryDashboard() {
     return {
@@ -37,14 +33,8 @@ export class ReportService {
       recentActivity: { outputs: [], transfers: [], adjustments: [] },
     };
   }
-  async getDashboardSummary(companyId?: string) {
-    const cacheKey = companyId ? `timber_dashboard_summary_${companyId}` : 'timber_dashboard_summary';
-    return this.cache.getOrSet(cacheKey, 30, async () => {
-      return this.computeDashboardSummary(companyId);
-    });
-  }
 
-  private async computeDashboardSummary(companyId?: string) {
+  async getDashboardSummary(companyId?: string) {
     try {
       // 1. Aggregations for Timber Stock (Stok Kayu Jadi di Gudang)
 
@@ -162,11 +152,18 @@ export class ReportService {
       );
 
       // 4. Warehouse breakdown
+      // Multi-tenant check: PT Kayu Nusantara Abadi or specific tenant
+      const isSpecificCompany = Boolean(
+        companyId && companyId !== '000000000000000000000000',
+      );
+
+      // If specific company, only query that company's warehouses.
+      // If super admin (owner/system), we query warehouses that belong to timber or have stock.
       const [warehouses, allStocks]: [any[], any[]] = await Promise.all([
         this.prisma.warehouse
           .findMany({
-            where: companyId ? { company_id: companyId } : {},
-            select: { id: true, code: true, name: true },
+            where: isSpecificCompany ? { company_id: companyId } : {},
+            select: { id: true, code: true, name: true, company_id: true },
           })
           .catch(() => [] as any[]),
         this.prisma.timberStock
@@ -182,12 +179,13 @@ export class ReportService {
 
       const whMap = new Map<
         string,
-        { id: string; name: string; stock: number; stockM3: number }
+        { id: string; name: string; company_id?: string; stock: number; stockM3: number }
       >();
       (warehouses || []).forEach((w: any) => {
         whMap.set(w.id, {
           id: w.id,
           name: w.name || w.code || 'Gudang',
+          company_id: w.company_id,
           stock: 0,
           stockM3: 0,
         });
@@ -195,7 +193,7 @@ export class ReportService {
 
       (allStocks || []).forEach((s: any) => {
         let entry = whMap.get(s.locationId);
-        if (!entry && s.locationId) {
+        if (!entry && s.locationId && !isSpecificCompany) {
           entry = { id: s.locationId, name: 'Gudang', stock: 0, stockM3: 0 };
           whMap.set(s.locationId, entry);
         }
@@ -205,17 +203,35 @@ export class ReportService {
         }
       });
 
+      // Filter: if user is specific company, keep all company's warehouses (even 0 stock so they see their warehouse setup).
+      // If super admin / system, only show warehouses that have actual stock > 0, or belong to timber company to avoid cluttering with 0-PCS empty duplicates from other businesses (fish, coffee, test).
       const warehouseSummary = Array.from(whMap.values())
+        .filter((w) => {
+          if (isSpecificCompany) return true;
+          // For system / owner view: only show warehouses with stock or timber warehouses
+          return w.stock > 0 || w.stockM3 > 0 || w.company_id === '83b2c0d0-9d3a-4ee0-8b6c-5d6e1c4deef4';
+        })
         .map((w) => ({
-          ...w,
+          id: w.id,
+          name: w.name,
+          stock: w.stock,
           stockM3: Number((w.stockM3 || 0).toFixed(4)),
         }))
         .sort((a, b) => b.stock - a.stock);
 
-      // 5. Recent movements
+      // 5. Recent movements (Grouped by transaction reference so 1 input/transaksi = 1 baris)
+      // Multi-tenant filter for movements if company is specified
+      const movementWhere: any = {};
+      if (isSpecificCompany) {
+        movementWhere.timberStock = {
+          location: { company_id: companyId },
+        };
+      }
+
       const rawMovements = await this.prisma.timberStockMovement
         .findMany({
-          take: 10,
+          take: 50,
+          where: movementWhere,
           orderBy: { date: 'desc' },
           include: {
             timberStock: {
@@ -237,24 +253,68 @@ export class ReportService {
         })
         .catch(() => []);
 
-      let recentMovements: any[] = rawMovements.map((m) => {
+      // Group movements by referenceId (or id if no referenceId)
+      // So if a purchase/shipment/production has multiple items, it aggregates to 1 summary row
+      const groupedMap = new Map<string, any>();
+
+      for (const m of rawMovements) {
+        const groupKey = m.referenceId
+          ? `${m.referenceType || m.type}_${m.referenceId}`
+          : m.id;
+
         const v = m.timberStock?.timberVariant;
         const loc = m.timberStock?.location;
-        const variantDesc = v
-          ? `[${v.species || 'KAYU'} ${v.grade || ''}] ${v.thickness || 0}x${v.width || 0}x${v.length || 0} cm`
-          : 'Kayu Jadi';
-        return {
-          id: m.id,
-          date: m.date || m.createdAt,
-          type: m.type,
-          referenceType: m.referenceType,
-          referenceId: m.referenceId,
-          qty: m.quantityPcs,
-          volumeM3: Number((m.volumeM3 || 0).toFixed(4)),
-          warehouseName: loc?.name || loc?.code || 'Gudang',
-          description: variantDesc,
-        };
-      });
+        const speciesName = v?.species || 'KAYU';
+        const warehouseName = loc?.name || loc?.code || 'Gudang';
+
+        let existing = groupedMap.get(groupKey);
+        if (!existing) {
+          existing = {
+            id: m.id,
+            date: m.date || m.createdAt,
+            type: m.type,
+            referenceType: m.referenceType,
+            referenceId: m.referenceId,
+            qty: 0,
+            volumeM3: 0,
+            warehouseName: warehouseName,
+            itemCount: 0,
+            speciesSet: new Set<string>(),
+            primaryDesc: v
+              ? `[${v.species || 'KAYU'} ${v.grade || ''}] ${v.thickness || 0}x${v.width || 0}x${v.length || 0} cm`
+              : 'Kayu Jadi',
+          };
+          groupedMap.set(groupKey, existing);
+        }
+
+        existing.qty += m.quantityPcs || 0;
+        existing.volumeM3 += m.volumeM3 || 0;
+        existing.itemCount += 1;
+        if (speciesName) existing.speciesSet.add(speciesName);
+      }
+
+      // Convert grouped map to recentMovements array
+      let recentMovements: any[] = Array.from(groupedMap.values())
+        .map((g) => {
+          const speciesList = Array.from(g.speciesSet).join(', ');
+          let description = g.primaryDesc;
+          if (g.itemCount > 1) {
+            description = `[${speciesList || 'KAYU'}] Total ${g.itemCount} Ukuran / Item`;
+          }
+
+          return {
+            id: g.id,
+            date: g.date,
+            type: g.type,
+            referenceType: g.referenceType,
+            referenceId: g.referenceId,
+            qty: g.qty,
+            volumeM3: Number((g.volumeM3 || 0).toFixed(4)),
+            warehouseName: g.warehouseName,
+            description: description,
+          };
+        })
+        .slice(0, 10);
 
       // Fallback if recent movements empty: pull recent production outputs & shipments
       if (recentMovements.length === 0) {

@@ -840,6 +840,14 @@ export default function CreatePackingPage() {
 
             <Button
               type="button"
+              size="sm"
+              onClick={() => setIsAiModalOpen(true)}
+              className="h-7 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold text-xs gap-1 shadow-sm"
+            >
+              <Sparkles className="w-3.5 h-3.5" /> ✨ AI Auto-Input (Foto / WA)
+            </Button>
+            <Button
+              type="button"
               variant="outline"
               size="sm"
               onClick={() => addRows(5)}

@@ -11,11 +11,12 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { 
   Loader2, ArrowLeft, Plus, Trash2, Truck, Save, 
   AlertTriangle, CheckCircle2, PackageCheck,
-  Warehouse as WarehouseIcon 
+  Warehouse as WarehouseIcon, Sparkles
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TimberUnit, calculateSawnTimberVolume, convertDimension } from "@/lib/timber-unit";
 import { TimberUnitSelector } from "@/components/timber/timber-unit-selector";
+import { AiTallyImportModal } from "@/components/timber/ai-tally-import-modal";
 
 interface TallyItem {
   species: string;
@@ -42,6 +43,34 @@ export default function EditShipmentPage({ params }: { params: any }) {
   const [pageLoading, setPageLoading] = useState(true);
   const [shipmentPartaiId, setShipmentPartaiId] = useState<string>("");
   const [shipmentUnit, setShipmentUnit] = useState<TimberUnit>("cm");
+  const [isAiModalOpen, setIsAiModalOpen] = useState(false);
+
+  const handleAiDataParsed = (parsedRows: any[]) => {
+    if (!Array.isArray(parsedRows) || parsedRows.length === 0) return;
+    const defaultSpec = items[0]?.species || speciesList[0]?.name || "MERANTI";
+    const mapped: TallyItem[] = parsedRows.map((r: any) => {
+      const t = parseFloat(String(r.thickness ?? r.t ?? 0).replace(",", ".")) || 0;
+      const l = parseFloat(String(r.width ?? r.l ?? 0).replace(",", ".")) || 0;
+      const p = parseFloat(String(r.length ?? r.p ?? 0).replace(",", ".")) || 0;
+      const q = parseInt(String(r.pcs ?? r.quantityPcs ?? 1)) || 1;
+      const cat = (t >= 10 || l >= 15) ? "BALOK" : (t > 0 && l > 0 && t < 10 && l < 15) ? "RENG" : "BALOK";
+      return {
+        species: String(r.species || r.jenis || defaultSpec).toUpperCase(),
+        productCategory: cat,
+        thicknessCm: t > 0 ? t : "",
+        widthCm: l > 0 ? l : "",
+        lengthCm: p > 0 ? p : "",
+        quantityPcs: q > 0 ? q : "",
+        volumeM3: calculateVolume(t, l, p, q, shipmentUnit),
+        notes: r.bundleNo || r.notes || "",
+      };
+    });
+
+    setItems(prev => {
+      const filled = prev.filter(i => (parseFloat(String(i.thicknessCm)) || 0) > 0 || (parseInt(String(i.quantityPcs)) || 0) > 0);
+      return filled.length > 0 ? [...filled, ...mapped] : mapped;
+    });
+  };
 
   const [form, setForm] = useState({
     shipmentNumber: "",
@@ -535,7 +564,16 @@ export default function EditShipmentPage({ params }: { params: any }) {
                 Ketik ukuran Tebal (T), Lebar (L), Panjang (P), dan Jumlah Pcs. Volume M³ dihitung otomatis sesuai rumus industri kayu: (T × L × P × Pcs) / 1.000.000.
               </CardDescription>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setIsAiModalOpen(true)}
+                className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white font-bold text-xs h-8 shadow-sm flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>✨ AI Auto-Input (Foto / WA)</span>
+              </Button>
               <Button type="button" onClick={addItemRow} size="sm" variant="outline" className="font-semibold text-xs h-8">
                 <Plus className="w-3.5 h-3.5 mr-1" /> Tambah Baris
               </Button>
@@ -802,6 +840,13 @@ export default function EditShipmentPage({ params }: { params: any }) {
           </div>
         </div>
       </form>
+
+      <AiTallyImportModal
+        isOpen={isAiModalOpen}
+        onClose={() => setIsAiModalOpen(false)}
+        workflowType="SAWN_TIMBER"
+        onDataParsed={handleAiDataParsed}
+      />
     </div>
   );
 }

@@ -7,7 +7,7 @@ export class PackingService {
 
   async create(companyId: string, data: any) {
     let targetCompanyId = companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
@@ -112,7 +112,7 @@ export class PackingService {
 
   async findAll(companyId?: string, partaiId?: string) {
     const where: any = {};
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
     if (partaiId) {

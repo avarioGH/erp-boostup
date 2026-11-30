@@ -1015,6 +1015,18 @@ export default function CreatePurchasePage() {
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
+                      <div
+                        className="px-3 py-2 text-xs font-semibold text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer flex items-center gap-2 border-b border-border/60 transition-colors"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setNewWarehouse({ name: "", code: "", address: "" });
+                          setIsWarehouseModalOpen(true);
+                        }}
+                      >
+                        <Plus className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>+ Tambah Gudang Baru Langsung</span>
+                      </div>
                       {warehouses.map(w => (
                         <SelectItem key={w.id} value={w.id}>
                           {w.name ? `${w.name}${w.code ? ` (${w.code})` : ''}` : (w.code || w.id)}
