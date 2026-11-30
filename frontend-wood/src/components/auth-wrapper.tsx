@@ -12,6 +12,19 @@ export function AuthWrapper({ children }: { children: React.ReactNode }) {
  const [mounted, setMounted] = useState(false)
  const [isAuthenticated, setIsAuthenticated] = useState(false)
 
+  useEffect(() => {
+    // Disable accidental number input value changes when scrolling with mouse wheel
+    const handleGlobalWheel = () => {
+      const activeEl = document.activeElement;
+      if (activeEl instanceof HTMLInputElement && activeEl.type === "number") {
+        activeEl.blur();
+      }
+    };
+
+    window.addEventListener("wheel", handleGlobalWheel, { passive: true });
+    return () => window.removeEventListener("wheel", handleGlobalWheel);
+  }, []);
+
  useEffect(() => {
  setMounted(true)
  const token = localStorage.getItem("erp_token")
