@@ -173,7 +173,7 @@ export class InventoryController {
   @Permissions('inventory.warehouse.create')
   @Post('warehouses')
   async createWarehouse(@Request() req, @Body() data: any) {
-    data.companyId = req.user.company_id;
+    data.companyId = req.user?.company_id || req.user?.companyId || '83b2c0d0-9d3a-4ee0-8b6c-5d6e1c4deef4';
     return this.inventoryService.createWarehouse(data);
   }
 

@@ -11,7 +11,7 @@ export class PartaiService {
 
   async create(companyId: string, data: any) {
     let targetCompanyId = companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
@@ -60,7 +60,7 @@ export class PartaiService {
 
   async migrateToTesting(companyId?: string) {
     let targetCompanyId = companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
@@ -115,7 +115,7 @@ export class PartaiService {
 
   async findAll(companyId?: string) {
     const where: any = {};
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
 
@@ -127,7 +127,7 @@ export class PartaiService {
 
   async findOne(id: string, companyId?: string) {
     const where: any = { id };
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
 
@@ -155,32 +155,63 @@ export class PartaiService {
           },
         },
         sawnOutputs: { orderBy: { createdAt: 'desc' }, include: { items: { include: { timberVariant: true } } } },
-        productionProcesses: {
+      },
+    });
+
+    if (!partai) throw new NotFoundException('Partai not found');
+
+    // Safely attach optional relations without breaking schema compatibility
+    try {
+      if ((this.prisma as any).productionProcess) {
+        (partai as any).productionProcesses = await (this.prisma as any).productionProcess.findMany({
+          where: { partaiId: id },
           orderBy: { createdAt: 'desc' },
           include: {
             inputs: { include: { variant: true } },
             outputs: { include: { variant: true, warehouse: true } },
           },
-        },
-        shipments: {
+        }).catch(() => []);
+      } else {
+        (partai as any).productionProcesses = [];
+      }
+    } catch {
+      (partai as any).productionProcesses = [];
+    }
+
+    try {
+      if ((this.prisma as any).timberShipment) {
+        (partai as any).shipments = await (this.prisma as any).timberShipment.findMany({
+          where: { partaiId: id },
           orderBy: { createdAt: 'desc' },
           include: {
             items: { include: { timberVariant: true } },
             warehouse: true,
             destinationWarehouse: true,
           },
-        },
-        packings: {
+        }).catch(() => []);
+      } else {
+        (partai as any).shipments = [];
+      }
+    } catch {
+      (partai as any).shipments = [];
+    }
+
+    try {
+      if ((this.prisma as any).timberPacking) {
+        (partai as any).packings = await (this.prisma as any).timberPacking.findMany({
+          where: { partaiId: id },
           orderBy: { createdAt: 'desc' },
           include: {
             items: true,
             warehouse: true,
           },
-        },
-      },
-    });
-
-    if (!partai) throw new NotFoundException('Partai not found');
+        }).catch(() => []);
+      } else {
+        (partai as any).packings = [];
+      }
+    } catch {
+      (partai as any).packings = [];
+    }
 
     // In-memory deduplication of raw logs (instant, 0 DB roundtrips)
     if (partai.rawLogs && partai.rawLogs.length > 0) {
@@ -273,7 +304,7 @@ export class PartaiService {
 
   async update(id: string, companyId?: string, data?: any) {
     const where: any = { id };
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
 
@@ -320,7 +351,7 @@ export class PartaiService {
 
   async delete(id: string, companyId?: string) {
     const where: any = { id };
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
 

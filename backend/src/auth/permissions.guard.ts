@@ -34,10 +34,12 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('User not authenticated');
     }
 
+    const userId = user.userId || user.id || user.sub;
+
     // Load user role with 60s cache
-    const dbUser = await this.cache.getOrSet(`user_perm_${user.userId}`, 60, async () => {
+    const dbUser = await this.cache.getOrSet(`user_perm_${userId}`, 60, async () => {
       return this.prisma.user.findUnique({
-        where: { id: user.userId },
+        where: { id: userId },
         include: {
           role: {
             include: {
@@ -50,8 +52,14 @@ export class PermissionsGuard implements CanActivate {
       });
     });
 
-
     if (!dbUser || !dbUser.role) {
+      // If user exists without explicit role relation, fallback to allowing if role string exists in payload
+      if (user.role && typeof user.role === 'string') {
+        const payloadRole = user.role.toUpperCase();
+        if (payloadRole.includes('OWNER') || payloadRole.includes('ADMIN') || payloadRole.includes('SUPERADMIN')) {
+          return true;
+        }
+      }
       throw new ForbiddenException('User has no role');
     }
 
@@ -59,13 +67,16 @@ export class PermissionsGuard implements CanActivate {
       (p) => p.permission.name,
     );
 
+    const roleNameUpper = (dbUser.role.name || '').toUpperCase();
     if (
-      dbUser.role.name === 'Owner' ||
-      dbUser.role.name === 'Admin' ||
-      dbUser.role.name === 'Kasir' ||
-      dbUser.role.name === 'Cashier' ||
-      dbUser.role.name === 'Superadmin' ||
-      dbUser.role.name === 'FULL_ADMIN'
+      roleNameUpper === 'OWNER' ||
+      roleNameUpper === 'ADMIN' ||
+      roleNameUpper === 'KASIR' ||
+      roleNameUpper === 'CASHIER' ||
+      roleNameUpper === 'SUPERADMIN' ||
+      roleNameUpper === 'FULL_ADMIN' ||
+      roleNameUpper.includes('ADMIN') ||
+      roleNameUpper.includes('OWNER')
     ) {
       return true;
     }

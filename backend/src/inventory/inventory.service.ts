@@ -434,13 +434,19 @@ export class InventoryService {
   }
 
   async createWarehouse(data: any) {
+    let targetCompanyId = data.companyId || data.company_id;
+    if (!targetCompanyId) {
+      const firstCompany = await this.prisma.company.findFirst();
+      if (firstCompany) targetCompanyId = firstCompany.id;
+    }
     return this.prisma.warehouse.create({
       data: {
-        company_id: data.companyId,
-        code: data.code || `WH-${Date.now()}`,
+        company_id: targetCompanyId,
+        code: data.code || `WH-${Math.floor(100 + Math.random() * 900)}`,
         name: data.name,
-        address: data.address,
-        pic: data.pic,
+        address: data.address || data.location || '',
+        pic: data.pic || null,
+        description: data.description || null,
       },
     });
   }

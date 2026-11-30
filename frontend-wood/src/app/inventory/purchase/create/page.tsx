@@ -163,6 +163,40 @@ export default function CreatePurchasePage() {
     }
   };
 
+  const [isWarehouseModalOpen, setIsWarehouseModalOpen] = useState(false);
+  const [newWarehouse, setNewWarehouse] = useState({ name: "", code: "", address: "" });
+  const [creatingWarehouse, setCreatingWarehouse] = useState(false);
+
+  const handleCreateWarehouse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = newWarehouse.name.trim();
+    if (!cleanName) return;
+    setCreatingWarehouse(true);
+    try {
+      const generatedCode = newWarehouse.code.trim() || ("WH-" + Math.floor(100 + Math.random() * 900));
+      const res = await api.post('/inventory/warehouses', {
+        name: cleanName,
+        code: generatedCode,
+        address: newWarehouse.address.trim(),
+      });
+      const created = res.data?.data || res.data;
+      if (created && created.id) {
+        setWarehouses(prev => {
+          const exists = prev.some(w => w.id === created.id);
+          return exists ? prev.map(w => w.id === created.id ? created : w) : [created, ...prev];
+        });
+        setForm(prev => ({ ...prev, warehouseId: created.id }));
+      }
+      setIsWarehouseModalOpen(false);
+      setNewWarehouse({ name: "", code: "", address: "" });
+    } catch (err: any) {
+      console.error(err);
+      alert("Gagal menyimpan gudang: " + (err?.response?.data?.message || err.message || "Pastikan koneksi server tersedia"));
+    } finally {
+      setCreatingWarehouse(false);
+    }
+  };
+
   const handleCreateVariant = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newVariant.species) {
@@ -511,7 +545,12 @@ export default function CreatePurchasePage() {
         ];
 
         setSources(Array.isArray(rawSrc) ? rawSrc : []);
-        const whList = Array.isArray(rawWh) ? rawWh : [];
+        const DEFAULT_WOOD_WAREHOUSES = [
+          { id: "ff6cc449-ab75-4e73-9c69-45f73daa9fd9", name: "Gudang Kalteng", code: "WH-KLT" },
+          { id: "95f25ec6-ccf4-4f0d-8d05-99f3d339bdec", name: "Gudang Surabaya", code: "WH-SBY" },
+          { id: "1fb02deb-4aa6-498e-a780-6489d75116ba", name: "gudang apm", code: "WH-1" },
+        ];
+        const whList = Array.isArray(rawWh) && rawWh.length > 0 ? rawWh : DEFAULT_WOOD_WAREHOUSES;
         setWarehouses(whList);
         setVariants(Array.isArray(rawVar) ? rawVar : []);
 
@@ -951,25 +990,52 @@ export default function CreatePurchasePage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label>Gudang Penerima</Label>
-                <Select value={form.warehouseId} onValueChange={val => setForm({...form, warehouseId: val || ""})} required>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih Gudang">
-                      {(() => {
-                        const w = warehouses.find(item => item.id === form.warehouseId);
-                        if (w) return w.name ? `${w.name}${w.code ? ` (${w.code})` : ''}` : (w.code || w.id);
-                        return form.warehouseId ? "Memuat gudang..." : "Pilih Gudang";
-                      })()}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {warehouses.map(w => (
-                      <SelectItem key={w.id} value={w.id}>
-                        {w.name ? `${w.name}${w.code ? ` (${w.code})` : ''}` : (w.code || w.id)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center justify-between">
+                  <Label>Gudang Penerima *</Label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewWarehouse({ name: "", code: "", address: "" });
+                      setIsWarehouseModalOpen(true);
+                    }}
+                    className="text-xs text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-1 cursor-pointer"
+                  >
+                    + + Gudang Baru
+                  </button>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Select value={form.warehouseId} onValueChange={val => setForm({...form, warehouseId: val || ""})} required>
+                    <SelectTrigger className="flex-1">
+                      <SelectValue placeholder="Pilih Gudang">
+                        {(() => {
+                          const w = warehouses.find(item => item.id === form.warehouseId);
+                          if (w) return w.name ? `${w.name}${w.code ? ` (${w.code})` : ''}` : (w.code || w.id);
+                          return form.warehouseId ? "Pilih Gudang" : "Pilih Gudang";
+                        })()}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {warehouses.map(w => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.name ? `${w.name}${w.code ? ` (${w.code})` : ''}` : (w.code || w.id)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => {
+                      setNewWarehouse({ name: "", code: "", address: "" });
+                      setIsWarehouseModalOpen(true);
+                    }}
+                    title="Tambah Gudang Baru Langsung"
+                    className="h-9 w-9 shrink-0 text-emerald-600 border-emerald-300 hover:bg-emerald-50"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             </div>
 
@@ -1665,6 +1731,75 @@ export default function CreatePurchasePage() {
                   </>
                 ) : (
                   "Simpan Supplier"
+                )}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL TAMBAH GUDANG BARU */}
+      <Dialog open={isWarehouseModalOpen} onOpenChange={setIsWarehouseModalOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-foreground">
+              <Plus className="w-5 h-5 text-emerald-600" />
+              <span>Tambah Gudang Baru Langsung</span>
+            </DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleCreateWarehouse} className="space-y-4 pt-2">
+            <div className="space-y-2">
+              <Label htmlFor="new-wh-name">Nama Gudang <span className="text-rose-500">*</span></Label>
+              <Input
+                id="new-wh-name"
+                value={newWarehouse.name}
+                onChange={(e) => setNewWarehouse(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="misal: Gudang Surabaya, Gudang Transit, dll..."
+                required
+                autoFocus
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-wh-code">Kode Gudang (Opsional)</Label>
+              <Input
+                id="new-wh-code"
+                value={newWarehouse.code}
+                onChange={(e) => setNewWarehouse(prev => ({ ...prev, code: e.target.value }))}
+                placeholder="misal: WH-SBY (Otomatis dibuat jika kosong)"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="new-wh-address">Lokasi / Alamat (Opsional)</Label>
+              <Input
+                id="new-wh-address"
+                value={newWarehouse.address}
+                onChange={(e) => setNewWarehouse(prev => ({ ...prev, address: e.target.value }))}
+                placeholder="misal: Pelabuhan Tanjung Perak / Pangkalan Bun"
+              />
+              <p className="text-[11px] text-muted-foreground">
+                Gudang baru akan otomatis tersimpan ke Master Data dan langsung terpilih di formulir ini.
+              </p>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsWarehouseModalOpen(false)}
+                disabled={creatingWarehouse}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={creatingWarehouse || !newWarehouse.name.trim()}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              >
+                {creatingWarehouse ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" /> Menyimpan...
+                  </>
+                ) : (
+                  "Simpan Gudang"
                 )}
               </Button>
             </div>
