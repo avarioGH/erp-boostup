@@ -144,11 +144,66 @@ export function AiTallyImportModal({
   const handleCellChange = (index: number, field: string, value: any) => {
     if (!parsedPreview) return;
     const updated = [...parsedPreview];
-    updated[index] = {
+    const item = {
       ...updated[index],
       [field]: value,
     };
+
+    // Auto-update calculated volume when user edits dimensions
+    if (workflowType === "RAW_LOG") {
+      const len = Number(item.length) || 0;
+      const d1 = Number(item.d1) || 0;
+      const d2 = Number(item.d2) || d1;
+      const rt = Number(item.rt) || (d1 && d2 ? Math.round(((d1 + d2) / 2) * 10) / 10 : d1);
+      const lenM = len > 50 ? len / 100 : len;
+      item.volume = Number(((0.7854 * Math.pow(rt / 100, 2) * lenM)).toFixed(4));
+    } else {
+      const t = Number(item.thickness) || 0;
+      const w = Number(item.width) || 0;
+      const l = Number(item.length) || 0;
+      const pcs = Number(item.pcs) || 1;
+      item.volume = Number(((t * w * l * pcs) / 1000000).toFixed(4));
+    }
+
+    updated[index] = item;
     setParsedPreview(updated);
+  };
+
+  const handleCellKeyDown = (
+    e: React.KeyboardEvent<HTMLInputElement>,
+    rowIndex: number,
+    field: string
+  ) => {
+    if (e.key === "Enter" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const nextRow = rowIndex + 1;
+      if (parsedPreview && nextRow < parsedPreview.length) {
+        const nextEl = document.getElementById(`modal-cell-${field}-${nextRow}`) as HTMLInputElement | null;
+        if (nextEl) {
+          nextEl.focus();
+          nextEl.select();
+        }
+      } else if (e.key === "Enter") {
+        handleAddRow();
+        setTimeout(() => {
+          const nextEl = document.getElementById(`modal-cell-${field}-${nextRow}`) as HTMLInputElement | null;
+          if (nextEl) {
+            nextEl.focus();
+            nextEl.select();
+          }
+        }, 60);
+      }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      const prevRow = rowIndex - 1;
+      if (prevRow >= 0) {
+        const prevEl = document.getElementById(`modal-cell-${field}-${prevRow}`) as HTMLInputElement | null;
+        if (prevEl) {
+          prevEl.focus();
+          prevEl.select();
+        }
+      }
+    }
   };
 
   const handleUnitChange = (newUnit: "cm" | "mm" | "m") => {
@@ -406,6 +461,9 @@ export function AiTallyImportModal({
                 <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold text-sm">
                   <CheckCircle2 className="w-4 h-4" />
                   <span>Hasil Ekstraksi AI: {parsedPreview.length} Baris Kayu</span>
+                  <span className="text-[11px] font-normal text-muted-foreground ml-1">
+                    (💡 Tekan <strong>Enter</strong> untuk langsung lompat ke baris bawah)
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   {/* Satuan Selector */}
@@ -494,7 +552,10 @@ export function AiTallyImportModal({
                           <>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-logNumber-${idx}`}
                                 value={row.logNumber || ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "logNumber")}
                                 onChange={(e) => handleCellChange(idx, "logNumber", e.target.value)}
                                 className="h-7 text-xs font-mono font-medium"
                                 placeholder={`LOG-${idx + 1}`}
@@ -502,7 +563,10 @@ export function AiTallyImportModal({
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-species-${idx}`}
                                 value={row.species || ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "species")}
                                 onChange={(e) => handleCellChange(idx, "species", e.target.value.toUpperCase())}
                                 className="h-7 text-xs uppercase"
                                 placeholder="MERBAU"
@@ -510,36 +574,48 @@ export function AiTallyImportModal({
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-length-${idx}`}
                                 type="number"
                                 step="any"
                                 value={row.length ?? ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "length")}
                                 onChange={(e) => handleCellChange(idx, "length", e.target.value)}
                                 className="h-7 text-xs text-right"
                               />
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-d1-${idx}`}
                                 type="number"
                                 step="any"
                                 value={row.d1 ?? ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "d1")}
                                 onChange={(e) => handleCellChange(idx, "d1", e.target.value)}
                                 className="h-7 text-xs text-right"
                               />
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-d2-${idx}`}
                                 type="number"
                                 step="any"
                                 value={row.d2 ?? ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "d2")}
                                 onChange={(e) => handleCellChange(idx, "d2", e.target.value)}
                                 className="h-7 text-xs text-right"
                               />
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-rt-${idx}`}
                                 type="number"
                                 step="any"
                                 value={row.rt ?? ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "rt")}
                                 onChange={(e) => handleCellChange(idx, "rt", e.target.value)}
                                 className="h-7 text-xs text-right"
                               />
@@ -561,7 +637,10 @@ export function AiTallyImportModal({
                           <>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-species-${idx}`}
                                 value={row.species || ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "species")}
                                 onChange={(e) => handleCellChange(idx, "species", e.target.value.toUpperCase())}
                                 className="h-7 text-xs uppercase"
                                 placeholder="MERANTI"
@@ -569,7 +648,10 @@ export function AiTallyImportModal({
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-grade-${idx}`}
                                 value={row.grade || ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "grade")}
                                 onChange={(e) => handleCellChange(idx, "grade", e.target.value.toUpperCase())}
                                 className="h-7 text-xs uppercase"
                                 placeholder="A"
@@ -577,37 +659,52 @@ export function AiTallyImportModal({
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-thickness-${idx}`}
                                 type="number"
                                 step="any"
                                 value={row.thickness ?? ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "thickness")}
                                 onChange={(e) => handleCellChange(idx, "thickness", e.target.value)}
                                 className="h-7 text-xs text-right font-medium"
                               />
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-width-${idx}`}
                                 type="number"
                                 step="any"
                                 value={row.width ?? ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "width")}
                                 onChange={(e) => handleCellChange(idx, "width", e.target.value)}
                                 className="h-7 text-xs text-right font-medium"
                               />
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-length-${idx}`}
                                 type="number"
                                 step="any"
                                 value={row.length ?? ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "length")}
                                 onChange={(e) => handleCellChange(idx, "length", e.target.value)}
                                 className="h-7 text-xs text-right font-medium"
                               />
                             </td>
                             <td className="p-1">
                               <Input
+                                id={`modal-cell-pcs-${idx}`}
                                 type="number"
                                 step="any"
                                 value={row.pcs ?? ""}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => handleCellKeyDown(e, idx, "pcs")}
                                 onChange={(e) => handleCellChange(idx, "pcs", e.target.value)}
+                                className="h-7 text-xs text-right font-bold text-emerald-600 dark:text-emerald-400"
+                              />
+                            </td>
                                 className="h-7 text-xs text-right font-bold text-emerald-600 dark:text-emerald-400"
                               />
                             </td>
