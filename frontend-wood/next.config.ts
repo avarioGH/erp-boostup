@@ -65,7 +65,7 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/backend-api/:path*',
-        destination: 'http://backend:5000/:path*',
+        destination: process.env.INTERNAL_API_URL || 'http://backend:3000/:path*',
       },
     ];
   },

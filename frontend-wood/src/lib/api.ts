@@ -4,7 +4,7 @@ const getBaseUrl = () => {
   if (typeof window !== 'undefined') {
     return '/backend-api';
   }
-  return process.env.NEXT_PUBLIC_API_URL || 'http://backend:5000';
+  return process.env.NEXT_PUBLIC_API_URL || process.env.INTERNAL_API_URL || 'http://backend:3000';
 };
 
 export const api = axios.create({
