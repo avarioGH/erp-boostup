@@ -428,11 +428,12 @@ export default function PartaiDetailPage({ params }: { params: any }) {
       setPartaiLoading(true);
       setPartaiError(null);
       PartaiAPI.getPartai(id).then((res: any) => {
-        setPartai(res);
+        const data = res?.data || res;
+        setPartai(data);
         setPartaiLoading(false);
         if (typeof window !== 'undefined') {
           try {
-            sessionStorage.setItem(`erp_partai_${id}`, JSON.stringify(res));
+            sessionStorage.setItem(`erp_partai_${id}`, JSON.stringify(data));
           } catch (e) {}
         }
       }).catch((err: any) => {

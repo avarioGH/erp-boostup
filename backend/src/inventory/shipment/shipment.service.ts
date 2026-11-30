@@ -15,7 +15,7 @@ export class ShipmentService {
 
   async create(companyId: string, data: any) {
     let targetCompanyId = companyId;
-    if (!targetCompanyId || !/^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    if (!targetCompanyId) {
       const firstCompany = await this.prisma.company.findFirst();
       if (firstCompany) targetCompanyId = firstCompany.id;
     }
@@ -239,7 +239,6 @@ export class ShipmentService {
       } as any,
       include: {
         warehouse: true,
-        destinationWarehouse: true,
         items: { include: { timberVariant: true } },
       },
     });
@@ -253,7 +252,7 @@ export class ShipmentService {
 
   async update(id: string, companyId?: string, data?: any) {
     const where: any = { id };
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
 
@@ -399,7 +398,6 @@ export class ShipmentService {
         },
         include: {
           warehouse: true,
-          destinationWarehouse: true,
           items: { include: { timberVariant: true } },
         },
       });
@@ -434,7 +432,7 @@ export class ShipmentService {
   async confirm(id: string, companyId?: string) {
     return this.prisma.$transaction(async (tx: any) => {
       const where: any = { id };
-      if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+      if (companyId) {
         where.company_id = companyId;
       }
       const shipment = await tx.timberShipment.findFirst({
@@ -555,7 +553,7 @@ export class ShipmentService {
   async cancel(id: string, companyId?: string) {
     return this.prisma.$transaction(async (tx: any) => {
       const where: any = { id };
-      if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+      if (companyId) {
         where.company_id = companyId;
       }
       const shipment = await tx.timberShipment.findFirst({
@@ -662,7 +660,7 @@ export class ShipmentService {
 
   async findAll(companyId?: string, partaiId?: string) {
     const where: any = {};
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
     if (partaiId) {
@@ -673,7 +671,6 @@ export class ShipmentService {
       where,
       include: {
         warehouse: true,
-        destinationWarehouse: true,
         vehicle: true,
         driver: true,
         customer: true,
@@ -685,7 +682,7 @@ export class ShipmentService {
 
   async findOne(id: string, companyId?: string) {
     const where: any = { id };
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
 
@@ -693,7 +690,6 @@ export class ShipmentService {
       where,
       include: {
         warehouse: true,
-        destinationWarehouse: true,
         vehicle: true,
         driver: true,
         customer: true,
@@ -706,7 +702,7 @@ export class ShipmentService {
 
   async delete(id: string, companyId?: string) {
     const where: any = { id };
-    if (companyId && /^[0-9a-fA-F]{24}$/.test(companyId)) {
+    if (companyId) {
       where.company_id = companyId;
     }
 

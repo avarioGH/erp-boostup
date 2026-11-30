@@ -11,9 +11,8 @@ export class PartaiService {
 
   async create(companyId: string, data: any) {
     let targetCompanyId = companyId;
-    if (!targetCompanyId) {
-      const firstCompany = await this.prisma.company.findFirst();
-      if (firstCompany) targetCompanyId = firstCompany.id;
+    if (!targetCompanyId || targetCompanyId === '000000000000000000000000') {
+      targetCompanyId = '83b2c0d0-9d3a-4ee0-8b6c-5d6e1c4deef4';
     }
 
     if (!data?.code || !data.code.trim()) {
@@ -142,7 +141,7 @@ export class PartaiService {
 
   async findOne(id: string, companyId?: string) {
     const where: any = { id };
-    if (companyId) {
+    if (companyId && companyId !== '000000000000000000000000') {
       where.company_id = companyId;
     }
 
@@ -348,7 +347,7 @@ export class PartaiService {
 
   async update(id: string, companyId?: string, data?: any) {
     const where: any = { id };
-    if (companyId) {
+    if (companyId && companyId !== '000000000000000000000000') {
       where.company_id = companyId;
     }
 
@@ -395,7 +394,7 @@ export class PartaiService {
 
   async delete(id: string, companyId?: string) {
     const where: any = { id };
-    if (companyId) {
+    if (companyId && companyId !== '000000000000000000000000') {
       where.company_id = companyId;
     }
 
