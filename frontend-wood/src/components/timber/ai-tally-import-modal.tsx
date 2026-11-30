@@ -705,9 +705,6 @@ export function AiTallyImportModal({
                                 className="h-7 text-xs text-right font-bold text-emerald-600 dark:text-emerald-400"
                               />
                             </td>
-                                className="h-7 text-xs text-right font-bold text-emerald-600 dark:text-emerald-400"
-                              />
-                            </td>
                             <td className="p-1 text-center">
                               <Button
                                 type="button"
